@@ -44,6 +44,13 @@ examples: ## start the examples on http://127.0.0.1:3077 (installs nothing; Ctrl
 jupyter-server: ## a local Jupyter server for the Code cells example's "Jupyter (local)" kernel (needs `pip install -e ".[live]"` here)
 	jupyter server --config=dev/jupyter_server_config.py
 
+.PHONY: build-app dev-app
+build-app: ## build the interface of `datalayer cells serve` (and pdf, collage) into app/dist
+	npm run build:app
+
+dev-app: ## the interface on :3078 against a `datalayer cells serve --no-ui` on :8798
+	npm run dev:app
+
 .PHONY: build-examples deploy-examples
 build-examples: ## build the examples site into examples/dist
 	rm -rf examples/dist

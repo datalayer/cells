@@ -1,0 +1,65 @@
+# Copyright (c) 2022-2026 Datalayer, Inc.
+#
+# MIT License
+
+"""``datalayer cells serve``: the workbooks API and the Cells interface, one origin.
+
+The interface is the Vite app in ``app/``, built by ``make build-app`` into
+``app/dist`` (or carried by a wheel under ``share/datalayer/reactor/apps/cells``).
+The host is a Reactor host, as ``datalayer_decks``' is, registering nothing
+but the workbooks API.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any, Mapping
+
+from fastapi import FastAPI
+from reactor import PluginPlatform, create_reactor_host, find_ui, mount_reactor_ui
+
+from .api import build_cells_router
+from .storage import WorkbookStore
+
+#: This application's UI directory, under ``share/datalayer/reactor/apps``.
+APP_NAME = "cells"
+
+
+def ui_directory() -> Path | None:
+    """The built interface: from the wheel, else the checkout's ``app/dist``."""
+    from_wheel = find_ui(__file__, APP_NAME)
+    if from_wheel is not None:
+        return from_wheel
+    checkout = Path(__file__).resolve().parents[1] / "app" / "dist"
+    return checkout if (checkout / "index.html").is_file() else None
+
+
+def create_app(
+    *,
+    with_ui: bool = True,
+    cells_dir: str | os.PathLike[str] | None = None,
+    opened: Mapping[str, Path] | None = None,
+) -> FastAPI:
+    """The API under ``/cells``, ``/config`` for the interface, the UI at ``/``.
+
+    A product host, as the decks' is: an application-private extension group,
+    so unrelated plugins installed in the same environment do not start here.
+    """
+    platform = PluginPlatform(extension_group="datalayer.cells.extensions")
+    app = create_reactor_host(platform, title="Datalayer Cells", discover=False)
+    store = WorkbookStore(cells_dir, opened)
+    app.state.cells_store = store
+    config: dict[str, Any] = {"opened": sorted(store.opened)}
+
+    @app.get("/config", tags=["cells"])
+    def host_config() -> dict[str, Any]:
+        """What this host was started with, for the interface."""
+        return config
+
+    ui = ui_directory() if with_ui else None
+    app.include_router(build_cells_router(store, ui / "index.html" if ui else None))
+    # Last: this adds a catch-all, and every route above must win.
+    if ui is not None:
+        mount_reactor_ui(app, ui)
+    return app

@@ -151,12 +151,12 @@ def test_the_agent_api_adds_updates_and_removes_with_the_shared_refusals():
 def test_the_cli_lists_adds_and_removes(tmp_path: Path):
     path = tmp_path / "sales.cells.json"
     sales().save(path)
-    result = runner.invoke(app, ["charts", "list", str(path)])
+    result = runner.invoke(app, ["charts", "ls", str(path)])
     assert result.exit_code == 0 and result.output.strip() == "Sheet1: no chart"
     result = runner.invoke(app, ["charts", "add", str(path), "column", "Sheet1!A1:C5", "E2:L18", "--title", "Sales"])
     assert result.exit_code == 0, result.output
     assert "chart1" in result.output
-    result = runner.invoke(app, ["charts", "list", str(path)])
+    result = runner.invoke(app, ["charts", "ls", str(path)])
     assert "chart1\tcolumn\tSales\tE2:L18\t2 series" in result.output
     result = runner.invoke(app, ["charts", "add", str(path), "pie", "A1:A5", "E20:H30"])
     assert result.exit_code == 1 and "no number" in result.output

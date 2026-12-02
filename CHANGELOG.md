@@ -9,6 +9,18 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## Unreleased
+
+- **`datalayer cells` has `datalayer decks`' commands:** `serve [WORKBOOK]` (the
+  workbooks API and the Cells interface on one origin, :8798; a workbook file is
+  opened in place and saved into), `pdf` (the print view, each sheet on its own page,
+  `--sheet` for one), `collage` (every sheet on one page, PNG and PDF), and `ls`,
+  `show`, `delete` over a store of workbooks (`~/.datalayer/cells`). Every command
+  taking a workbook takes a file or a stored id. The interface is `app/`
+  (`make build-app`); pdf and collage need `datalayer_cells[pdf]`. See `docs/cli.md`.
+- `charts list` is `charts ls`. The plugin is named `cells` (was `cells-cli`), with
+  its emoji 🧮; commands and options list alphabetically (reactor's Typer, 1.5.1).
+
 ## 1.0.3 — 28 October 2026
 
 1.0.2 reached PyPI but not npm (its release stopped on a missing TSDoc comment); 1.0.3 is the first of the two on both.

@@ -65,3 +65,184 @@ def test_version_and_the_plugin():
     assert manifest.name == "cells"
     assert manifest.emoji == "🧮"
     assert hasattr(extension, "provide_cli")
+
+
+# ── The store, the interface and the print view, as `datalayer decks` has them ──
+
+
+def stored(tmp_path: Path) -> Path:
+    """A store holding `q3/budget`."""
+    from datalayer_cells.storage import WorkbookStore
+
+    store = tmp_path / "store"
+    WorkbookStore(store).put("q3", "budget", Workbook.from_rows([["Rent", 900]], name="Budget").to_json())
+    return store
+
+
+def test_ls_show_delete_over_the_store(tmp_path: Path):
+    store = stored(tmp_path)
+    listed = runner.invoke(app, ["ls", "--cells-dir", str(store)])
+    assert listed.exit_code == 0, listed.output
+    assert "q3/budget" in listed.output and "1 sheets  Budget" in listed.output
+    as_json = json.loads(runner.invoke(app, ["ls", "--cells-dir", str(store), "--json"]).output)
+    assert as_json[0]["id"] == "q3/budget" and as_json[0]["workbook"]["sheets"][0]["name"] == "Budget"
+    # `show` (and every command taking a workbook) reads a file or a stored id.
+    shown = runner.invoke(app, ["show", "q3/budget", "--cells-dir", str(store)])
+    assert shown.output.strip() == "Budget\tA1:B1\t2 cells"
+    assert json.loads(runner.invoke(app, ["show", "q3/budget", "--cells-dir", str(store), "--json"]).output)["version"] == 1
+    assert runner.invoke(app, ["get", "q3/budget", "B1", "--cells-dir", str(store)]).output.strip() == "900"
+    assert runner.invoke(app, ["set", "q3/budget", "B1", "950", "--cells-dir", str(store)]).exit_code == 0
+    assert Workbook.load(store / "q3" / "budget.cells.json").read("B1") == [[950]]
+    missing = runner.invoke(app, ["show", "nope", "--cells-dir", str(store)])
+    assert missing.exit_code == 1 and "no workbook file or stored workbook nope" in missing.output
+    assert runner.invoke(app, ["delete", "nope", "--cells-dir", str(store), "--yes"]).exit_code == 1
+    assert runner.invoke(app, ["delete", "q3/budget", "--cells-dir", str(store)], input="n\n").exit_code == 1
+    deleted = runner.invoke(app, ["delete", "q3/budget", "--cells-dir", str(store), "--yes"])
+    assert deleted.exit_code == 0 and "Deleted q3/budget." in deleted.output
+    assert "No workbooks." in runner.invoke(app, ["ls", "--cells-dir", str(store)]).output
+
+
+def test_a_file_wins_over_a_stored_id(tmp_path: Path, monkeypatch):
+    store = stored(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "q3").mkdir()
+    Workbook.from_rows([["file"]], name="File").save(tmp_path / "q3" / "budget")
+    assert runner.invoke(app, ["show", "q3/budget", "--cells-dir", str(store)]).output.startswith("File\t")
+
+
+def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    path = book(tmp_path)
+    captured: dict = {}
+
+    def run(application, **options):
+        client = TestClient(application)
+        captured["listed"] = client.get("/cells").json()
+        record = client.get("/cells/opened/budget").json()
+        record["workbook"]["sheets"][0]["rows"]["0"]["cells"]["0"]["v"] = "Line"
+        captured["saved"] = client.put("/cells/opened/budget", json={"slug": "budget", "workbook": record["workbook"]})
+        captured["refused"] = client.put("/cells/opened/budget", json={"slug": "budget", "workbook": {"version": 2}})
+        captured["kept"] = client.delete("/cells/opened/budget")
+        captured["config"] = client.get("/config").json()
+        captured["options"] = options
+
+    monkeypatch.setattr("reactor.host.run_reactor_host", run)
+    result = runner.invoke(app, ["serve", str(path), "--no-ui", "--no-open", "--cells-dir", str(tmp_path / "store")])
+    assert result.exit_code == 0, result.output
+    assert "http://127.0.0.1:8798/cells/opened/budget" in result.output
+    assert [r["id"] for r in captured["listed"]] == ["opened/budget"]
+    assert captured["saved"].status_code == 200
+    assert Workbook.load(path).read("A1") == [["Line"]]
+    assert captured["refused"].status_code == 422
+    assert captured["kept"].status_code == 400 and path.is_file()
+    assert captured["config"] == {"opened": ["opened/budget"]}
+    assert captured["options"]["port"] == 8798
+
+
+def test_serve_without_a_built_interface_serves_the_api(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("datalayer_cells.host.ui_directory", lambda: None)
+    monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
+    opened: list = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    result = runner.invoke(app, ["serve", "--cells-dir", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert "The interface has not been built" in result.output and opened == []
+
+
+def test_the_api_creates_and_refuses(tmp_path: Path):
+    from fastapi.testclient import TestClient
+
+    from datalayer_cells.host import create_app
+
+    client = TestClient(create_app(with_ui=False, cells_dir=tmp_path))
+    made = client.post("/cells", json={"slug": "new", "workbook": Workbook.from_rows([[1]]).to_json()})
+    assert made.status_code == 201 and (tmp_path / "new.cells.json").is_file()
+    assert client.post("/cells", json={"slug": "../x", "workbook": {}}).status_code == 400
+    assert client.get("/cells/nope").status_code == 404
+    assert client.delete("/cells/new").status_code == 204 and not (tmp_path / "new.cells.json").exists()
+
+
+def test_pdf_and_collage_through_a_mocked_print_view(tmp_path: Path, monkeypatch):
+    """The browser is mocked, as decks' tests leave it out: what reaches the page, and what is written."""
+    import contextlib
+    import io as _io
+
+    from PIL import Image
+
+    import datalayer_cells.cli as cli
+
+    path = book(tmp_path)
+    seen: dict = {}
+
+    class Element:
+        def screenshot(self) -> bytes:
+            out = _io.BytesIO()
+            Image.new("RGB", (40, 20), "red").save(out, "PNG")
+            return out.getvalue()
+
+    class Page:
+        def pdf(self, path: str, **options) -> None:
+            Path(path).write_bytes(b"%PDF-1.4 /Type /Page\n/Type /Page\n/Type /Pages")
+            seen["pdf"] = options
+
+        def query_selector_all(self, selector: str) -> list:
+            return [Element(), Element(), Element()]
+
+    @contextlib.contextmanager
+    def view(workbook, cells_dir, sheet, theme, mode, wait, scale=1.0):
+        seen["view"] = (Path(workbook).name, sheet, theme, mode)
+        yield Page()
+
+    monkeypatch.setattr(cli, "_print_view", view)
+    result = runner.invoke(app, ["pdf", str(path), "--sheet", "Budget", "--mode", "dark", "--max-pages", "1"])
+    assert result.exit_code == 1, result.output
+    assert f"{tmp_path / 'budget.pdf'}: 2 pages" in result.output and "Over the limit of 1 pages." in result.output
+    assert seen["view"] == ("budget.cells.json", "Budget", None, "dark")
+    assert seen["pdf"]["prefer_css_page_size"] is True
+
+    result = runner.invoke(app, ["collage", str(path), "--gap", "10"])
+    assert result.exit_code == 0, result.output
+    assert "3 sheets, 2 × 2" in result.output
+    with Image.open(tmp_path / "budget-collage.png") as made:
+        assert made.size == (2 * 40 + 3 * 10, 2 * 20 + 3 * 10)
+    assert (tmp_path / "budget-collage.pdf").read_bytes().startswith(b"%PDF")
+
+
+def test_the_print_query_and_the_collage_grid():
+    import typer
+
+    from datalayer_cells.cli import _collage_columns, _print_query
+
+    assert _print_query(None, None, None) == "mode=light"
+    assert _print_query("Q3 Budget", "agent", "dark") == "sheet=Q3+Budget&theme=agent&mode=dark"
+    assert [_collage_columns(n, None) for n in (1, 4, 5, 10)] == [1, 2, 3, 4]
+    assert _collage_columns(10, 5) == 5
+    try:
+        _collage_columns(3, 0)
+    except typer.BadParameter:
+        pass
+    else:
+        raise AssertionError("--columns 0 is refused")
+
+
+def test_the_plugin_adds_the_group_and_keeps_the_house_style():
+    import typer
+    from reactor.cli import help_style_violations
+
+    manifest, extension = plugin()
+    host = typer.Typer(name="datalayer")
+    host.command("other", help="Do the other thing.")(lambda: None)
+    extension.provide_cli(host)
+    result = runner.invoke(host, ["cells", "--help"])
+    assert result.exit_code == 0
+    for command in ("charts", "collage", "delete", "export", "get", "ls", "pdf", "serve", "set", "show", "version"):
+        assert command in result.output and command in manifest.description
+    assert help_style_violations(host) == []
+    # Listed alphabetically, as the reactor's Typer lists them.
+    import click
+    from typer.main import get_command
+
+    group = get_command(app)
+    names = group.list_commands(click.Context(group))
+    assert names == sorted(names) and "ls" in names

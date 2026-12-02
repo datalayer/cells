@@ -15,13 +15,17 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 # The reactor's PluginManifest is what the `datalayer.cli` entry point hands
-# the Datalayer CLI, as datalayer_decks does.
-dependencies = ["datalayer_reactor>=1.3.1", "typer>=0.12"]
+# the Datalayer CLI, as datalayer_decks does; its Typer lists the commands
+# alphabetically (1.5.1), and its host (FastAPI, uvicorn) is `datalayer cells serve`'s.
+dependencies = ["datalayer_reactor>=1.5.1", "typer>=0.12"]
 
 [project.optional-dependencies]
 # The live workbook over the collaboration document (loro-py) and the rooms' websocket.
 live = ["loro>=1.10", "websockets>=12"]
-test = ["pytest>=8", "loro>=1.10", "websockets>=12"]
+test = ["pytest>=8", "httpx>=0.27", "loro>=1.10", "websockets>=12"]
+# `datalayer cells pdf` and `collage`: the print view captured by headless Chromium
+# (then `playwright install chromium`); the collage is composed with Pillow.
+pdf = ["playwright>=1.40", "pillow>=10"]
 
 [project.urls]
 Homepage = "https://github.com/datalayer/cells"

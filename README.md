@@ -61,6 +61,7 @@ the [plugin example](https://cells.datalayer.tech/#/plugin).
 - [Plugins](docs/plugins.md): extending Cells through its Reactor contribution points.
 - [Code cells](docs/code-cells.md): Python in a cell, run on a Jupyter kernel, its result in the grid and its outputs beside it; the security notes.
 - [File format](docs/format.md): `CellsWorkbook` JSON, its validation, and its version.
+- [The command](docs/cli.md): `datalayer cells` serves, prints, collages, reads and writes workbooks, and keeps them in a store.
 - [Docusaurus](integrations/docusaurus/README.md): live sheets in a documentation site.
 
 ## Python
@@ -79,11 +80,20 @@ wb.save("budget.cells.json")
 ```
 
 ```bash
+datalayer cells serve budget.cells.json       # the interface, saving into the file
+datalayer cells pdf budget.cells.json         # the print view: budget.pdf
+datalayer cells collage budget.cells.json     # every sheet on one page, PNG and PDF
+datalayer cells ls                            # the store (~/.datalayer/cells)
 datalayer cells show budget.cells.json
 datalayer cells get budget.cells.json 'Summary!A1:C4'
 datalayer cells set budget.cells.json B2 12 '=B1*2'
 datalayer cells export budget.cells.json --format csv
+datalayer cells charts ls budget.cells.json
 ```
+
+The commands follow `datalayer decks`'; see [the command](docs/cli.md).
+`serve`, `pdf` and `collage` need the interface built (`make build-app`), and
+`pdf` and `collage` the pdf extra (`pip install 'datalayer_cells[pdf]'`).
 
 ## Examples
 

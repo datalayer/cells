@@ -1,0 +1,64 @@
+/*
+ * Copyright (c) 2022-2026 Datalayer, Inc.
+ *
+ * MIT License
+ */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.cells-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.cells-app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+}
+
+.cells-app-header h1 {
+  font-size: 16px;
+  margin: 0;
+  flex: 1;
+}
+
+.cells-app-grid {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+.cells-app-list {
+  padding: 16px;
+}
+
+.cells-print {
+  padding: 0;
+}
+
+.cells-print-sheet {
+  break-after: page;
+  padding: 32px;
+}
+
+.cells-print-sheet:last-child {
+  break-after: auto;
+}
+
+.cells-print-sheet h2 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+.cells-print-sheet p {
+  font-size: 12px;
+  margin: 8px 0 0;
+}

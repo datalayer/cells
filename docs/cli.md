@@ -1,0 +1,88 @@
+<!--
+  ~ Copyright (c) 2022-2026 Datalayer, Inc.
+  ~
+  ~ MIT License
+-->
+
+# The command: `datalayer cells`
+
+`pip install datalayer-cells` adds a `cells` group to the Datalayer CLI
+(`datalayer cells …`), and the same group on its own as `datalayer-cells`.
+Its commands follow `datalayer decks`': serve a workbook with its interface,
+print it, collage it, and keep workbooks in a store.
+
+| Command | What it does |
+| --- | --- |
+| `serve [WORKBOOK]` | The workbooks API and the Cells interface on one origin (`http://127.0.0.1:8798`); with a workbook, opens it in the browser. |
+| `pdf WORKBOOK` | The workbook's print view saved as `<name>.pdf`: each sheet drawn whole on its own page (`--sheet` for one). |
+| `collage WORKBOOK` | Every sheet on one page, in a grid: `<name>-collage.png` and a one-page `<name>-collage.pdf`. |
+| `ls` | The workbooks of the store, one per line (`--json` for all of them). |
+| `show WORKBOOK` | The sheets of a workbook and the range each one uses (`--json` for the workbook). |
+| `delete ID` | Delete a workbook from the store (asks, unless `--yes`). |
+| `get WORKBOOK REF` | The values (or `--formulas`) of a range, tab-separated. |
+| `set WORKBOOK REF VALUE…` | Write a row of values from a cell, as typing them would, and save. |
+| `export WORKBOOK` | A sheet as CSV, or the workbook as canonical JSON (`--format`). |
+| `charts ls/add/remove WORKBOOK` | The charts of a sheet: list, add from a range, remove. |
+| `version` | The version of `datalayer_cells`. |
+
+```bash
+datalayer cells serve                         # the store's workbooks, and a new one
+datalayer cells serve budget.cells.json       # open one workbook: the interface saves into the file
+datalayer cells pdf budget.cells.json         # budget.pdf
+datalayer cells pdf budget.cells.json --sheet Summary --mode dark -o summary.pdf
+datalayer cells collage budget.cells.json     # budget-collage.png and budget-collage.pdf
+datalayer cells ls
+datalayer cells show q3/budget                # a stored workbook, by id
+datalayer cells delete q3/budget
+```
+
+## Files and the store
+
+Every command that takes a workbook takes a `.cells.json` file or the id of a
+workbook in the store; an existing file wins. The store is a directory of
+`.cells.json` files: `--cells-dir`, else `$DATALAYER_CELLS_DIR`, else
+`~/.datalayer/cells`. A workbook of a collection is `collection/slug.cells.json` and
+its id `collection/slug`; a standalone one `slug.cells.json` and `slug`.
+A store's files are workbooks as any other: `get`, `set`, `export` and
+`charts` open them by id.
+
+A workbook file opened by `serve` stays where it is, under the id
+`opened/<name>`: the interface's saves write that file (validated first), and
+`delete` refuses it, since the file is yours rather than the store's.
+
+## The interface, the print view
+
+`serve`, `pdf` and `collage` need the interface built: `make build-app` in
+the checkout writes it to `app/dist`. Without it `serve` serves the API alone
+(`/cells`, `/cells/<id>`, `/config`), and `pdf` and `collage` say so.
+
+- `/` lists the store's workbooks and makes a new one.
+- `/cells/<id>` is one workbook in the grid, with its toolbar, formula bar
+  and sheet tabs, saved through the API a moment after each change.
+- `/cells/<id>/print?sheet=&theme=&mode=` draws every sheet (or the one asked)
+  whole and read-only, one page each, with the formulas computed by the
+  grid's engine: what `pdf` prints and `collage` captures. A sheet is drawn up
+  to 14,000 pixels each way; beyond, the page says which rows and columns it
+  shows.
+
+`pdf` and `collage` need the pdf extra and a Chromium for Playwright:
+
+```bash
+pip install 'datalayer_cells[pdf]' && playwright install chromium
+```
+
+`--theme` picks a primer-addons theme variant (`datalayer`, `agent`, …) and
+`--mode` the colour mode (light by default). `pdf --max-pages N` fails when
+the PDF has more pages than `N`; `collage --columns`, `--gap` and `--scale`
+shape the grid.
+
+## The API
+
+| Route | |
+| --- | --- |
+| `GET /cells` | Every workbook: `id`, `collection`, `slug`, `workbook`. |
+| `GET /cells/<id>` | One workbook (a browser navigating gets the interface). |
+| `POST /cells` | `{collection, slug, workbook}`: create or replace; a workbook the format refuses is answered 422. |
+| `PUT /cells/<id>` | `{slug, workbook}`: replace the workbook at its address. |
+| `DELETE /cells/<id>` | Delete a stored workbook. |
+| `GET /config` | What the host was started with: the ids of the files it opened. |
