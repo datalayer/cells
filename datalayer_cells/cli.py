@@ -217,9 +217,10 @@ class CellsCliExtension:
 
 
 manifest = PluginManifest(
-    name="cells-cli",
+    name="cells",
     version=__version__,
-    description="The `cells` command group: show, get, set, export.",
+    description="The `cells` command group: charts, export, get, set, show, version.",
+    emoji="🧮",
     author="Datalayer",
     tags=["cli", "cells"],
 )

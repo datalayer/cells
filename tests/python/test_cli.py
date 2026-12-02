@@ -62,5 +62,6 @@ def test_refusals_exit_non_zero_with_a_sentence(tmp_path: Path):
 def test_version_and_the_plugin():
     assert runner.invoke(app, ["version"]).output.strip() == __version__
     manifest, extension = plugin()
-    assert manifest.name == "cells-cli"
+    assert manifest.name == "cells"
+    assert manifest.emoji == "🧮"
     assert hasattr(extension, "provide_cli")
