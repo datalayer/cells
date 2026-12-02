@@ -177,8 +177,12 @@ def test_pdf_and_collage_through_a_mocked_print_view(tmp_path: Path, monkeypatch
 
     class Element:
         def screenshot(self) -> bytes:
+            # A sheet as the print view captures it: a 40 × 20 drawing in a
+            # window-wide block of background, which the collage crops away.
+            shot = Image.new("RGB", (400, 200), "white")
+            shot.paste(Image.new("RGB", (40, 20), "red"), (32, 32))
             out = _io.BytesIO()
-            Image.new("RGB", (40, 20), "red").save(out, "PNG")
+            shot.save(out, "PNG")
             return out.getvalue()
 
     class Page:
@@ -206,7 +210,55 @@ def test_pdf_and_collage_through_a_mocked_print_view(tmp_path: Path, monkeypatch
     assert "3 sheets, 2 × 2" in result.output
     with Image.open(tmp_path / "budget-collage.png") as made:
         assert made.size == (2 * 40 + 3 * 10, 2 * 20 + 3 * 10)
+        assert made.getpixel((10, 10)) == (255, 0, 0)
     assert (tmp_path / "budget-collage.pdf").read_bytes().startswith(b"%PDF")
+
+
+def test_the_collage_crops_a_capture_to_its_drawing():
+    from PIL import Image
+
+    from datalayer_cells.cli import _trim
+
+    dark = Image.new("RGB", (300, 100), (13, 17, 23))
+    dark.paste(Image.new("RGB", (10, 5), "white"), (20, 30))
+    assert _trim(dark).size == (10, 5)
+    # Nothing drawn: the capture is kept as it is.
+    assert _trim(Image.new("RGB", (30, 10), "white")).size == (30, 10)
+
+
+def test_new_creates_an_empty_workbook_as_a_file_or_in_the_store(tmp_path: Path):
+    path = tmp_path / "budget.cells.json"
+    made = runner.invoke(app, ["new", str(path), "--sheet", "Summary", "--sheet", "Data"])
+    assert made.exit_code == 0, made.output
+    assert made.output.strip() == f"Created {path}: 2 sheets, Summary, Data."
+    assert Workbook.load(path).sheet_names == ["Summary", "Data"]
+    assert runner.invoke(app, ["show", str(path)]).output.splitlines() == ["Summary\tempty\t0 cells", "Data\tempty\t0 cells"]
+    again = runner.invoke(app, ["new", str(path)])
+    assert again.exit_code == 1 and "There is a file" in again.output
+
+    store = tmp_path / "store"
+    made = runner.invoke(app, ["new", "q3/budget", "--cells-dir", str(store)])
+    assert made.exit_code == 0, made.output
+    assert made.output.strip() == "Created q3/budget: 1 sheets, Sheet1."
+    assert Workbook.load(store / "q3" / "budget.cells.json").sheet_names == ["Sheet1"]
+    assert "q3/budget" in runner.invoke(app, ["ls", "--cells-dir", str(store)]).output
+    # What `new` makes, `set` fills.
+    assert runner.invoke(app, ["set", "q3/budget", "A1", "Rent", "900", "--cells-dir", str(store)]).exit_code == 0
+    again = runner.invoke(app, ["new", "q3/budget", "--cells-dir", str(store)])
+    assert again.exit_code == 1 and "There is a stored workbook q3/budget already." in again.output
+
+
+def test_new_refuses_a_bad_id_a_bad_sheet_or_a_missing_directory(tmp_path: Path):
+    store = ["--cells-dir", str(tmp_path)]
+    bad_id = runner.invoke(app, ["new", "Q3 Budget", *store])
+    assert bad_id.exit_code == 1 and "is not a store id" in bad_id.output
+    for sheets in (["a/b"], ["Data", "data"], [""]):
+        options = [part for name in sheets for part in ("--sheet", name)]
+        refused = runner.invoke(app, ["new", "x", *options, *store])
+        assert refused.exit_code == 1, sheets
+    assert not list(tmp_path.iterdir())
+    missing = runner.invoke(app, ["new", str(tmp_path / "nope" / "x.cells.json")])
+    assert missing.exit_code == 1 and "There is no directory" in missing.output
 
 
 def test_the_print_query_and_the_collage_grid():
@@ -236,7 +288,7 @@ def test_the_plugin_adds_the_group_and_keeps_the_house_style():
     extension.provide_cli(host)
     result = runner.invoke(host, ["cells", "--help"])
     assert result.exit_code == 0
-    for command in ("charts", "collage", "delete", "export", "get", "ls", "pdf", "serve", "set", "show", "version"):
+    for command in ("charts", "collage", "delete", "export", "get", "ls", "new", "pdf", "serve", "set", "show", "version"):
         assert command in result.output and command in manifest.description
     assert help_style_violations(host) == []
     # Listed alphabetically, as the reactor's Typer lists them.

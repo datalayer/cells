@@ -17,6 +17,7 @@ print it, collage it, and keep workbooks in a store.
 | `pdf WORKBOOK` | The workbook's print view saved as `<name>.pdf`: each sheet drawn whole on its own page (`--sheet` for one). |
 | `collage WORKBOOK` | Every sheet on one page, in a grid: `<name>-collage.png` and a one-page `<name>-collage.pdf`. |
 | `ls` | The workbooks of the store, one per line (`--json` for all of them). |
+| `new WORKBOOK` | Create an empty workbook: a file (a name ending in `.json`) or an id in the store; `--sheet` names its sheets (else `Sheet1`). An existing one is refused. |
 | `show WORKBOOK` | The sheets of a workbook and the range each one uses (`--json` for the workbook). |
 | `delete ID` | Delete a workbook from the store (asks, unless `--yes`). |
 | `get WORKBOOK REF` | The values (or `--formulas`) of a range, tab-separated. |
@@ -31,6 +32,8 @@ datalayer cells serve budget.cells.json       # open one workbook: the interface
 datalayer cells pdf budget.cells.json         # budget.pdf
 datalayer cells pdf budget.cells.json --sheet Summary --mode dark -o summary.pdf
 datalayer cells collage budget.cells.json     # budget-collage.png and budget-collage.pdf
+datalayer cells new budget.cells.json --sheet Summary --sheet Data
+datalayer cells new q3/budget                 # in the store
 datalayer cells ls
 datalayer cells show q3/budget                # a stored workbook, by id
 datalayer cells delete q3/budget
@@ -74,7 +77,8 @@ pip install 'datalayer_cells[pdf]' && playwright install chromium
 `--theme` picks a primer-addons theme variant (`datalayer`, `agent`, …) and
 `--mode` the colour mode (light by default). `pdf --max-pages N` fails when
 the PDF has more pages than `N`; `collage --columns`, `--gap` and `--scale`
-shape the grid.
+shape the grid. `collage` crops each sheet to what it draws, its title and cells, so a
+small sheet is not lost in the width of the window it was drawn in.
 
 ## The API
 

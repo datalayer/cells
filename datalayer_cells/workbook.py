@@ -84,6 +84,12 @@ def parse_zone(text: str) -> tuple[int, int, int, int]:
     return min(r0, r1), min(c0, c1), max(r0, r1), max(c0, c1)
 
 
+def check_sheet_name(name: str) -> None:
+    """Refuse a name a sheet cannot carry: empty, over 31 characters, or with one of \\ / ? * [ ] :."""
+    if not name.strip() or len(name) > 31 or re.search(r"[\\/?*\[\]:]", name):
+        raise ValueError(f"'{name}' is not a sheet name.")
+
+
 def is_error(value: Any) -> bool:
     return isinstance(value, dict) and set(value) == {"error"} and value["error"] in CELL_ERRORS
 
@@ -412,8 +418,7 @@ class Workbook:
         del charts[id]
 
     def add_sheet(self, name: str) -> None:
-        if not name.strip() or len(name) > 31 or re.search(r"[\\/?*\[\]:]", name):
-            raise ValueError(f"'{name}' is not a sheet name.")
+        check_sheet_name(name)
         if any(s["name"].lower() == name.lower() for s in self._sheets):
             raise ValueError(f"A sheet is called '{name}' already.")
         ids = {s["id"] for s in self._sheets}

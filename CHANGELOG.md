@@ -20,6 +20,12 @@ one version (see `RELEASE.md`).
   (`make build-app`); pdf and collage need `datalayer_cells[pdf]`. See `docs/cli.md`.
 - `charts list` is `charts ls`. The plugin is named `cells` (was `cells-cli`), with
   its emoji 🧮; commands and options list alphabetically (reactor's Typer, 1.5.1).
+- **`datalayer cells new WORKBOOK`** creates an empty workbook, as a file (a name
+  ending in `.json`) or in the store (`q3/budget`), with the sheets `--sheet` names
+  (else `Sheet1`); an existing one is refused. `set` and the interface fill it.
+- `collage` crops each sheet's capture to what it draws: a small sheet no longer
+  sits in a page-wide strip of background. `pdf --sheet` works (it called
+  `Workbook.sheet_names`, a property, as a function).
 
 ## 1.0.3 — 28 October 2026
 

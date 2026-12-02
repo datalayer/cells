@@ -14,6 +14,8 @@ installed beside the Datalayer CLI, the ``cells`` group joins the
     datalayer cells pdf budget.cells.json              # its print view saved as budget.pdf
     datalayer cells collage budget.cells.json          # every sheet on one page: PNG and PDF
     datalayer cells ls                                 # what the store holds
+    datalayer cells new budget.cells.json --sheet Summary --sheet Data  # an empty workbook
+    datalayer cells new q3/budget                      # an empty workbook in the store
     datalayer cells show budget.cells.json             # the sheets and their used ranges
     datalayer cells delete <id>
     datalayer cells get budget.cells.json 'Summary!A1:C4'
@@ -47,8 +49,8 @@ from reactor.cli import Typer
 
 from .__version__ import __version__
 from .format import FormatError
-from .storage import InvalidWorkbookId, WorkbookNotFound, WorkbookStore, file_slug
-from .workbook import Workbook, column_letters, parse_input
+from .storage import InvalidWorkbookId, WorkbookNotFound, WorkbookStore, file_slug, split_id
+from .workbook import Workbook, check_sheet_name, column_letters, parse_input
 
 app = Typer(
     name="cells",
@@ -185,6 +187,57 @@ def list_workbooks(
 
 
 @app.command()
+def new(
+    workbook: str = typer.Argument(
+        ...,
+        help=(
+            "The workbook to create: a file (a name ending in .json, budget.cells.json) "
+            "or an id in the store, `collection/slug` or `slug`."
+        ),
+    ),
+    cells_dir: Optional[Path] = _CELLS_DIR_OPTION,
+    sheets: Optional[List[str]] = typer.Option(
+        None, "--sheet", help="A sheet's name; repeat the option for several (else one sheet, Sheet1)."
+    ),
+) -> None:
+    """Create an empty workbook, as a file or in the store.
+
+    An existing file or stored workbook is refused, never replaced.
+    """
+    names = sheets or ["Sheet1"]
+    try:
+        check_sheet_name(names[0])
+        created = Workbook.from_rows([], name=names[0])
+        for name in names[1:]:
+            created.add_sheet(name)
+    except ValueError as error:
+        raise _fail(str(error)) from error
+    if workbook.endswith(".json"):
+        path = Path(workbook).expanduser().resolve()
+        if path.exists():
+            raise _fail(f"There is a file {path} already.")
+        if not path.parent.is_dir():
+            raise _fail(f"There is no directory {path.parent}.")
+        created.save(path)
+        typer.echo(f"Created {path}: {len(names)} sheets, {', '.join(names)}.")
+        return
+    store = WorkbookStore(cells_dir)
+    try:
+        store.path(workbook)
+    except InvalidWorkbookId:
+        raise _fail(
+            f"{workbook} is not a store id (lowercase letters, digits, '.', '_' and '-', "
+            "`collection/slug` or `slug`), nor a file name ending in .json."
+        ) from None
+    except WorkbookNotFound:
+        pass
+    else:
+        raise _fail(f"There is a stored workbook {workbook} already.")
+    record = store.put(*split_id(workbook), created.to_json())
+    typer.echo(f"Created {record.id}: {len(names)} sheets, {', '.join(names)}.")
+
+
+@app.command()
 def show(
     workbook: str = _WORKBOOK_ARGUMENT,
     cells_dir: Optional[Path] = _CELLS_DIR_OPTION,
@@ -262,8 +315,8 @@ def _print_view(
     if ui_directory() is None:
         raise typer.BadParameter("The interface has not been built: build it with `make build-app` in the checkout.")
     wb, path = _load(workbook, cells_dir)
-    if sheet is not None and sheet.lower() not in [name.lower() for name in wb.sheet_names()]:
-        raise typer.BadParameter(f"No sheet '{sheet}'; the workbook has {', '.join(wb.sheet_names())}.")
+    if sheet is not None and sheet.lower() not in [name.lower() for name in wb.sheet_names]:
+        raise typer.BadParameter(f"No sheet '{sheet}'; the workbook has {', '.join(wb.sheet_names)}.")
 
     identifier = f"opened/{file_slug(path)}"
     with socket.socket() as probe:
@@ -340,6 +393,20 @@ def _collage_columns(count: int, columns: Optional[int]) -> int:
     return width
 
 
+def _trim(shot: Any) -> Any:
+    """A sheet's capture cropped to what it draws.
+
+    The print view's sheet is a block as wide as the window: a small sheet's
+    capture is mostly the page's background to its right and below. Whatever
+    has the colour of the top-left pixel around the content goes; the
+    collage's ``gap`` spaces what is left.
+    """
+    from PIL import Image, ImageChops
+
+    box = ImageChops.difference(shot, Image.new(shot.mode, shot.size, shot.getpixel((0, 0)))).getbbox()
+    return shot.crop(box) if box else shot
+
+
 @app.command()
 def collage(
     workbook: str = _WORKBOOK_ARGUMENT,
@@ -357,6 +424,8 @@ def collage(
 ) -> None:
     """Put every sheet of a workbook on one page, as a PNG and a one-page PDF in a grid.
 
+    Each sheet is cropped to what it draws, its title and its cells.
+
     Needs the pdf extra: pip install 'datalayer_cells[pdf]' && playwright install chromium.
     """
     try:
@@ -372,7 +441,7 @@ def collage(
         sheets = page.query_selector_all(".cells-print-sheet")
         if not sheets:
             raise typer.BadParameter("The print view drew no sheet.", param_hint="WORKBOOK")
-        shots = [Image.open(io.BytesIO(sheet.screenshot())).convert("RGB") for sheet in sheets]
+        shots = [_trim(Image.open(io.BytesIO(sheet.screenshot())).convert("RGB")) for sheet in sheets]
     width = max(shot.width for shot in shots)
     height = max(shot.height for shot in shots)
     across = _collage_columns(len(shots), columns)
@@ -558,7 +627,7 @@ manifest = PluginManifest(
     name="cells",
     version=__version__,
     description=(
-        "The `cells` command group: charts, collage, delete, export, get, ls, pdf, serve, set, show, version."
+        "The `cells` command group: charts, collage, delete, export, get, ls, new, pdf, serve, set, show, version."
     ),
     emoji="🧮",
     author="Datalayer",
