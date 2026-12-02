@@ -50,6 +50,8 @@ export interface RendererOptions {
   readonly theme: CellsTheme;
   readonly showGridlines?: boolean;
   readonly showHeaders?: boolean;
+  /** Whether the selection is drawn on the overlay (default true; a print view turns it off). */
+  readonly showSelection?: boolean;
   /** For tests: a frame scheduler other than requestAnimationFrame. */
   readonly schedule?: (frame: () => void) => void;
 }
@@ -83,6 +85,7 @@ export class CanvasRenderer {
   #theme: CellsTheme;
   #showGridlines: boolean;
   #showHeaders: boolean;
+  #showSelection: boolean;
   #locale: NumberLocale = EN_US;
   #width = 0;
   #height = 0;
@@ -108,6 +111,7 @@ export class CanvasRenderer {
     this.#theme = options.theme;
     this.#showGridlines = options.showGridlines ?? true;
     this.#showHeaders = options.showHeaders ?? true;
+    this.#showSelection = options.showSelection ?? true;
     this.#schedule = options.schedule ?? ((f) => requestAnimationFrame(f));
     this.#sheet = this.#model.selection.sheet;
     const a = this.#model.subscribe((tx) => this.#onChange(tx));
@@ -178,12 +182,14 @@ export class CanvasRenderer {
     this.#invalidateAll();
   }
 
-  setOptions(options: { showGridlines?: boolean; showHeaders?: boolean }): void {
+  setOptions(options: { showGridlines?: boolean; showHeaders?: boolean; showSelection?: boolean }): void {
     const g = options.showGridlines ?? this.#showGridlines;
     const h = options.showHeaders ?? this.#showHeaders;
-    if (g === this.#showGridlines && h === this.#showHeaders) return;
+    const s = options.showSelection ?? this.#showSelection;
+    if (g === this.#showGridlines && h === this.#showHeaders && s === this.#showSelection) return;
     this.#showGridlines = g;
     this.#showHeaders = h;
+    this.#showSelection = s;
     this.#invalidateAll();
   }
 
@@ -291,6 +297,7 @@ export class CanvasRenderer {
         sheet,
         theme: this.#theme,
         selection: this.#model.selection,
+        showSelection: this.#showSelection,
         mark: this.#model.clipboardMark,
         remote: this.#model.remotePresence,
         layers: input.layers,

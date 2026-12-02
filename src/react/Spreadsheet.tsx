@@ -134,6 +134,8 @@ export interface SpreadsheetProps {
   readonly onSheetChange?: (sheet: string) => void;
   readonly showGridlines?: boolean;
   readonly showHeaders?: boolean;
+  /** Whether the selection, the active cell and the fill handle are drawn (default true; off for a print view). */
+  readonly showSelection?: boolean;
   /** 0.5 to 4. */
   readonly zoom?: number;
   /** Decimal and group separators, month and day names, for number formats; en-US by default. */
@@ -384,6 +386,7 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         theme,
         showGridlines: props_.current.showGridlines,
         showHeaders: props_.current.showHeaders,
+        showSelection: props_.current.showSelection,
       });
       rendererRef.current = renderer;
       renderer.setSheet(sheetId);
@@ -436,7 +439,11 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
     useEffect(() => {
       const r = rendererRef.current;
       if (r === null) return;
-      r.setOptions({ showGridlines: props.showGridlines, showHeaders: props.showHeaders });
+      r.setOptions({
+        showGridlines: props.showGridlines,
+        showHeaders: props.showHeaders,
+        showSelection: props.showSelection,
+      });
       r.setZoom(props.zoom ?? 1);
       r.setLocale(props.locale ?? EN_US);
       r.setSheet(sheetId);
@@ -444,6 +451,7 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
     }, [
       props.showGridlines,
       props.showHeaders,
+      props.showSelection,
       props.zoom,
       props.locale,
       sheetId,

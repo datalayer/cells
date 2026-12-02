@@ -588,6 +588,12 @@ export interface OverlayInput {
   readonly sheet: Sheet;
   readonly theme: CellsTheme;
   readonly selection: SelectionState;
+  /**
+   * Whether the selection is drawn — its zones, the active cell, the fill
+   * handle, the selected headers and the copied zone (default true). A print
+   * view turns it off: a sheet printed shows its cells, not where a cursor was.
+   */
+  readonly showSelection?: boolean;
   /** The zone last copied or cut, drawn dashed (the marching ants). */
   readonly mark?: { readonly sheet: string; readonly zone: Zone } | null;
   /** The other peers' selections (§3.9), each in its colour with a name tag on its active cell. */
@@ -624,8 +630,9 @@ export function paintOverlay(input: OverlayInput): void {
     const y1 = pane.y + (sheet.rows.offsetOf(brRow + 1) - pane.originY) * z;
     return { x: tl.x, y: tl.y, width: x1 - tl.x, height: y1 - tl.y };
   };
+  const showSelection = input.showSelection !== false;
   // Selected headers.
-  if (vp.headerHeight > 0) {
+  if (showSelection && vp.headerHeight > 0) {
     ctx.fillStyle = theme.headerSelectedBackground;
     ctx.globalAlpha = theme.forcedColors ? 1 : 0.6;
     for (const pane of vp.panes) {
@@ -653,7 +660,7 @@ export function paintOverlay(input: OverlayInput): void {
   for (const pane of vp.panes) {
     ctx.save();
     clipTo(ctx, pane);
-    for (const zone of selection.zones) {
+    for (const zone of showSelection ? selection.zones : []) {
       const r = zoneRect(pane, zone);
       const single =
         zone.top === zone.bottom && zone.left === zone.right && selection.zones.length === 1;
@@ -679,10 +686,12 @@ export function paintOverlay(input: OverlayInput): void {
         right: selection.active.col,
       },
     );
-    ctx.strokeStyle = theme.activeCellBorder;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(active.x + 1, active.y + 1, active.width - 2, active.height - 2);
-    if (input.mark && input.mark.sheet === sheet.id) {
+    if (showSelection) {
+      ctx.strokeStyle = theme.activeCellBorder;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(active.x + 1, active.y + 1, active.width - 2, active.height - 2);
+    }
+    if (showSelection && input.mark && input.mark.sheet === sheet.id) {
       const m = zoneRect(pane, input.mark.zone);
       ctx.save();
       ctx.strokeStyle = theme.copyMarch;
@@ -723,14 +732,16 @@ export function paintOverlay(input: OverlayInput): void {
       ctx.textBaseline = 'middle';
       ctx.fillText(label, at.x + 4, tagY + h / 2);
     }
-    const lr = zoneRect(pane, last);
-    ctx.fillStyle = theme.fillHandle;
-    ctx.fillRect(
-      lr.x + lr.width - FILL_HANDLE / 2 - 0.5,
-      lr.y + lr.height - FILL_HANDLE / 2 - 0.5,
-      FILL_HANDLE,
-      FILL_HANDLE,
-    );
+    if (showSelection) {
+      const lr = zoneRect(pane, last);
+      ctx.fillStyle = theme.fillHandle;
+      ctx.fillRect(
+        lr.x + lr.width - FILL_HANDLE / 2 - 0.5,
+        lr.y + lr.height - FILL_HANDLE / 2 - 0.5,
+        FILL_HANDLE,
+        FILL_HANDLE,
+      );
+    }
     ctx.restore();
     drawLayers(input, 'overlay', pane, sheet, ctx);
   }

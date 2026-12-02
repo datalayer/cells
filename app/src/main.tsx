@@ -256,6 +256,7 @@ function PrintSheet({ workbook, sheet }: { workbook: CellsWorkbook; sheet: Cells
           sheet={sheet.id}
           onSheetChange={() => undefined}
           showHeaders={false}
+          showSelection={false}
           theme={theme}
           colorMode={colorMode}
           aria-label={sheet.name}

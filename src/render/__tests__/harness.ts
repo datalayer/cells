@@ -38,6 +38,8 @@ export interface Shot {
   showGridlines?: boolean;
   showHeaders?: boolean;
   overlay?: boolean;
+  /** Whether the overlay draws the selection (default true). */
+  showSelection?: boolean;
 }
 
 /** Paint a model's sheet as the renderer would, into one canvas: the grid, then the overlay over it. */
@@ -84,6 +86,7 @@ export function paint(model: CellsModel, shot: Shot = {}): Canvas {
       sheet,
       theme,
       selection: model.selection,
+      showSelection: shot.showSelection,
       remote: model.remotePresence,
       layers: model.renderLayers(),
       model,

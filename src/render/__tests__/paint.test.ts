@@ -283,6 +283,24 @@ describe('the paint rules', async () => {
     await expectSnapshot(paint(m, { overlay: true }), 'selection');
   });
 
+  it('draws no selection when it is turned off (a print view): the overlay adds nothing to the grid', async () => {
+    const m = model([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]);
+    m.select({
+      sheet: 's1',
+      zones: [{ top: 0, left: 0, bottom: 1, right: 1 }],
+      anchor: { row: 0, col: 0 },
+      active: { row: 0, col: 0 },
+    });
+    const without = paint(m, { overlay: true, showSelection: false, showHeaders: false }).toBuffer('image/png');
+    const grid = paint(m, { overlay: false, showHeaders: false }).toBuffer('image/png');
+    const drawn = paint(m, { overlay: true, showHeaders: false }).toBuffer('image/png');
+    expect(Buffer.compare(without, grid)).toBe(0);
+    expect(Buffer.compare(drawn, grid)).not.toBe(0);
+  });
+
   it('draws code cells: a result, not run yet (its source), running, stale, an error; light, dark, forced colours', async () => {
     const coded = () => {
       const m = model([
