@@ -9,7 +9,7 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
-## Unreleased
+## 1.0.4 — 3 December 2026
 
 - **`datalayer cells` has `datalayer decks`' commands:** `serve [WORKBOOK]` (the
   workbooks API and the Cells interface on one origin, :8798; a workbook file is
