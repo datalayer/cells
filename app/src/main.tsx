@@ -34,6 +34,7 @@ import {
   themeConfigs,
   useColorPalette,
 } from '@datalayer/primer-addons';
+import { HomeIcon } from '@primer/octicons-react';
 import { BaseStyles, Button, Flash, Heading, Text } from '@primer/react';
 import { StrictMode, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -289,6 +290,9 @@ function Editor({ record }: { record: WorkbookRecord }) {
           <span role="status">{status}</span>
           <Button as="a" href={`/cells/${record.id}/print`} target="_blank">
             Print
+          </Button>
+          <Button as="a" href="/" leadingVisual={HomeIcon} aria-label="Home: the workbooks">
+            Home
           </Button>
         </div>
         <Toolbar />
