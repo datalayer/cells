@@ -212,7 +212,10 @@ STARTER_ROWS: list[list[Any]] = [
 
 
 def starter_workbook(sheet: str) -> Workbook:
-    """A workbook to start from: a table of six months on ``sheet``, and a column chart of it."""
+    """A workbook to start from: a table of six months on ``sheet``, and a column chart of it.
+
+    The interface's *New workbook* creates the same: ``starter_workbook.json`` is this
+    workbook on Sheet1, and a test keeps the two equal."""
     created = Workbook.from_rows([], name=sheet)
     created.write("A1", STARTER_ROWS)
     created.style("A1:D1", {"bold": True})

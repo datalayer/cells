@@ -38,6 +38,7 @@ import { HomeIcon, TrashIcon } from '@primer/octicons-react';
 import { BaseStyles, Button, Flash, Heading, IconButton, Text, useConfirm } from '@primer/react';
 import { StrictMode, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import starterWorkbook from '../../datalayer_cells/starter_workbook.json';
 import './app.css';
 
 interface WorkbookRecord {
@@ -87,7 +88,11 @@ function newModel(workbook: CellsWorkbook, readOnly = false): CellsModel {
 
 // ── The store ──────────────────────────────────────────────────────────────
 
-const EMPTY: CellsWorkbook = { version: 1, sheets: [{ id: 's1', name: 'Sheet1', rows: {} }] };
+/**
+ * What *New workbook* creates: the workbook `datalayer cells new` writes (six months, a profit by
+ * formula, totals, a column chart). The CLI's `starter_workbook` writes this file; a test keeps it equal.
+ */
+const STARTER = starterWorkbook as unknown as CellsWorkbook;
 
 /** The measure the front page is set against, as on datalayer.design. */
 const FRONT_PAGE_WIDTH = 1200;
@@ -205,7 +210,7 @@ function WorkbookList() {
     try {
       const made = await api<WorkbookRecord>('/cells', {
         method: 'POST',
-        body: JSON.stringify({ collection: '', slug: `untitled-${n}`, workbook: EMPTY }),
+        body: JSON.stringify({ collection: '', slug: `untitled-${n}`, workbook: STARTER }),
       });
       window.location.assign(`/cells/${made.id}`);
     } catch (e) {

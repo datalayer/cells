@@ -331,3 +331,11 @@ def test_a_workbook_address_answers_the_page_or_the_json_never_cached_as_one(tmp
     assert page.headers["vary"] == "Accept" and page.headers["cache-control"] == "no-cache"
     data = client.get("/cells/c1", headers={"accept": "application/json"})
     assert data.json()["id"] == "c1" and data.headers["vary"] == "Accept"
+
+
+def test_the_interface_creates_the_workbook_cells_new_writes():
+    """``starter_workbook.json``, what *New workbook* posts, is ``starter_workbook`` on Sheet1."""
+    from datalayer_cells.cli import starter_workbook
+
+    written = json.loads((Path(__file__).resolve().parents[2] / "datalayer_cells" / "starter_workbook.json").read_text())
+    assert written == starter_workbook("Sheet1").to_json()
