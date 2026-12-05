@@ -34,8 +34,8 @@ import {
   themeConfigs,
   useColorPalette,
 } from '@datalayer/primer-addons';
-import { HomeIcon } from '@primer/octicons-react';
-import { BaseStyles, Button, Flash, Heading, Text } from '@primer/react';
+import { HomeIcon, TrashIcon } from '@primer/octicons-react';
+import { BaseStyles, Button, Flash, Heading, IconButton, Text, useConfirm } from '@primer/react';
 import { StrictMode, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './app.css';
@@ -181,6 +181,23 @@ function WorkbookList() {
   useEffect(() => {
     api<WorkbookRecord[]>('/cells').then(setRecords, (e: Error) => setError(e.message));
   }, []);
+  const confirm = useConfirm();
+  const remove = async (id: string) => {
+    const sure = await confirm({
+      title: `Delete ${id}?`,
+      content: 'The workbook is removed from the store. This cannot be undone.',
+      confirmButtonContent: 'Delete',
+      confirmButtonType: 'danger',
+    });
+    if (!sure) return;
+    const response = await fetch(`/cells/${id}`, { method: 'DELETE', headers: JSON_HEADERS });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      setError(body.detail ?? `${response.status} ${response.statusText}`);
+      return;
+    }
+    setRecords((current) => (current ?? []).filter((r) => r.id !== id));
+  };
   const create = async () => {
     const taken = new Set((records ?? []).map((r) => r.id));
     let n = 1;
@@ -227,18 +244,50 @@ function WorkbookList() {
                 <Box
                   as="li"
                   key={record.id}
-                  display="flex"
-                  alignItems="baseline"
-                  flexWrap="wrap"
-                  gap={3}
-                  py={3}
-                  borderTop="1px solid"
-                  borderColor="border.subtle"
+                  // The whole row opens the workbook: the link's box is stretched over it,
+                  // the delete button sits above that box.
+                  sx={{
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    px: 2,
+                    py: 2,
+                    borderTop: '1px solid',
+                    borderColor: 'border.subtle',
+                    borderRadius: 2,
+                    '&:hover, &:focus-within': { bg: 'canvas.subtle' },
+                  }}
                 >
-                  <a href={`/cells/${record.id}`}>{record.id}</a>
-                  <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+                  <Box
+                    as="a"
+                    href={`/cells/${record.id}`}
+                    sx={{
+                      fontWeight: 'bold',
+                      color: 'accent.fg',
+                      textDecoration: 'none',
+                      '&::after': { content: '""', position: 'absolute', inset: 0 },
+                      '&:focus-visible': { outline: 'none' },
+                      '&:focus-visible::after': {
+                        outline: '2px solid',
+                        outlineColor: 'accent.fg',
+                        borderRadius: 2,
+                      },
+                    }}
+                  >
+                    {record.id}
+                  </Box>
+                  <Text sx={{ color: 'fg.muted', fontSize: 1, flex: 1, minWidth: 0 }}>
                     {record.workbook.sheets.map((s) => s.name).join(', ')}
                   </Text>
+                  <IconButton
+                    icon={TrashIcon}
+                    variant="invisible"
+                    size="small"
+                    aria-label={`Delete ${record.id}`}
+                    sx={{ position: 'relative', zIndex: 1 }}
+                    onClick={() => void remove(record.id)}
+                  />
                 </Box>
               ))}
             </Box>
