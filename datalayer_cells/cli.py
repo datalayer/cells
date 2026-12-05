@@ -7,7 +7,7 @@
 Two doors to the same commands, as Datalayer's other packages have:
 installed beside the Datalayer CLI, the ``cells`` group joins the
 ``datalayer`` command through the ``datalayer.cli`` entry point; on its own,
-``datalayer-cells`` runs it. The commands follow ``datalayer decks``'.
+``cells`` runs it. The commands follow ``datalayer decks``'.
 
     datalayer cells serve                              # the API and the interface, one origin
     datalayer cells serve budget.cells.json            # open one workbook, saved in place

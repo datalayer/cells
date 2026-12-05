@@ -68,7 +68,7 @@ the [plugin example](https://cells.datalayer.tech/#/plugin).
 
 `datalayer_cells` reads and writes the same workbooks, with the same
 validation, for agents and scripts, and adds the `datalayer cells` command
-(also `datalayer-cells` on its own):
+(also `cells` on its own):
 
 ```python
 from datalayer_cells import Workbook

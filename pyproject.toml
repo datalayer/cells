@@ -30,9 +30,9 @@ pdf = ["playwright>=1.40", "pillow>=10"]
 [project.urls]
 Homepage = "https://github.com/datalayer/cells"
 
-# The command on its own: `datalayer-cells get book.cells.json A1:C4`.
+# The command on its own: `cells get book.cells.json A1:C4`.
 [project.scripts]
-datalayer-cells = "datalayer_cells.cli:main"
+cells = "datalayer_cells.cli:main"
 
 # The same group inside the Datalayer CLI: `datalayer cells get …`.
 [project.entry-points."datalayer.cli"]

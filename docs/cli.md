@@ -7,7 +7,7 @@
 # The command: `datalayer cells`
 
 `pip install datalayer-cells` adds a `cells` group to the Datalayer CLI
-(`datalayer cells …`), and the same group on its own as `datalayer-cells`.
+(`datalayer cells …`), and the same group on its own as `cells`.
 Its commands follow `datalayer decks`': serve a workbook with its interface,
 print it, collage it, and keep workbooks in a store.
 
