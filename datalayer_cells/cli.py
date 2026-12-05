@@ -173,17 +173,30 @@ def list_workbooks(
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
 ) -> None:
     """List the workbooks in the store, one per line."""
-    records = WorkbookStore(cells_dir).list()
+    store = WorkbookStore(cells_dir)
+    records = store.list()
     if as_json:
         typer.echo(json.dumps([r.to_dict() for r in records], indent=2))
         return
     if not records:
-        typer.echo("No workbooks. Save one from `datalayer cells serve`, or have an agent write one.")
+        typer.echo(
+            f"No workbooks in {store.directory}. Make one with `datalayer cells new`, "
+            "save one from `datalayer cells serve`, or have an agent write one."
+        )
         return
+    from rich.console import Console
+    from rich.table import Table
+
+    table = Table(box=None, header_style="bold", pad_edge=False)
+    table.add_column("Workbook", style="cyan", no_wrap=True)
+    table.add_column("Sheets", justify="right")
+    table.add_column("Names")
+    table.add_column("Location", style="dim", overflow="fold")
     for record in records:
         sheets = record.workbook.get("sheets", [])
         names = ", ".join(sheet.get("name", "") for sheet in sheets)
-        typer.echo(f"{record.id:40s} {len(sheets):3d} sheets  {names}")
+        table.add_row(record.id, str(len(sheets)), names, str(store.path(record.id)))
+    Console().print(table)
 
 
 @app.command()

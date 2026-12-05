@@ -84,9 +84,11 @@ def stored(tmp_path: Path) -> Path:
 
 def test_ls_show_delete_over_the_store(tmp_path: Path):
     store = stored(tmp_path)
-    listed = runner.invoke(app, ["ls", "--cells-dir", str(store)])
+    listed = runner.invoke(app, ["ls", "--cells-dir", str(store)], env={"COLUMNS": "400"})
     assert listed.exit_code == 0, listed.output
-    assert "q3/budget" in listed.output and "1 sheets  Budget" in listed.output
+    row = next(line for line in listed.output.splitlines() if "q3/budget" in line)
+    assert row.split()[:3] == ["q3/budget", "1", "Budget"]
+    assert "Location" in listed.output and str(store / "q3" / "budget.cells.json") in row
     as_json = json.loads(runner.invoke(app, ["ls", "--cells-dir", str(store), "--json"]).output)
     assert as_json[0]["id"] == "q3/budget" and as_json[0]["workbook"]["sheets"][0]["name"] == "Budget"
     # `show` (and every command taking a workbook) reads a file or a stored id.
@@ -102,7 +104,7 @@ def test_ls_show_delete_over_the_store(tmp_path: Path):
     assert runner.invoke(app, ["delete", "q3/budget", "--cells-dir", str(store)], input="n\n").exit_code == 1
     deleted = runner.invoke(app, ["delete", "q3/budget", "--cells-dir", str(store), "--yes"])
     assert deleted.exit_code == 0 and "Deleted q3/budget." in deleted.output
-    assert "No workbooks." in runner.invoke(app, ["ls", "--cells-dir", str(store)]).output
+    assert f"No workbooks in {store}." in runner.invoke(app, ["ls", "--cells-dir", str(store)]).output
 
 
 def test_a_file_wins_over_a_stored_id(tmp_path: Path, monkeypatch):
