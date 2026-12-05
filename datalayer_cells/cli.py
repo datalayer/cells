@@ -234,7 +234,7 @@ def new(
     else:
         raise _fail(f"There is a stored workbook {workbook} already.")
     record = store.put(*split_id(workbook), created.to_json())
-    typer.echo(f"Created {record.id}: {len(names)} sheets, {', '.join(names)}.")
+    typer.echo(f"Created {record.id} in {store.path(record.id)}: {len(names)} sheets, {', '.join(names)}.")
 
 
 @app.command()

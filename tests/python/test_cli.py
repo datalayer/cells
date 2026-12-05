@@ -242,7 +242,7 @@ def test_new_creates_an_empty_workbook_as_a_file_or_in_the_store(tmp_path: Path)
     store = tmp_path / "store"
     made = runner.invoke(app, ["new", "q3/budget", "--cells-dir", str(store)])
     assert made.exit_code == 0, made.output
-    assert made.output.strip() == "Created q3/budget: 1 sheets, Sheet1."
+    assert made.output.replace("\n", "").strip() == f"Created q3/budget in {store / 'q3' / 'budget.cells.json'}: 1 sheets, Sheet1."
     assert Workbook.load(store / "q3" / "budget.cells.json").sheet_names == ["Sheet1"]
     assert "q3/budget" in runner.invoke(app, ["ls", "--cells-dir", str(store)]).output
     # What `new` makes, `set` fills.
