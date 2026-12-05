@@ -606,10 +606,62 @@ def charts_remove(
     typer.echo(f"Removed {id}.")
 
 
+#: What `cells about` says: what Cells is, what it does here, where to read more.
+ABOUT_LINES: tuple[tuple[str, str], ...] = (
+    ("📊", "A spreadsheet drawn on canvas: a React component over a headless model that also runs in Node and in workers."),
+    ("🧩", "Built on Reactor: formulas, cell types, commands, importers, exporters and data sources are all plugins."),
+    ("🗂️", "Here, in the terminal: keep workbooks in a store, read and write their cells, chart them, serve them."),
+    ("🖨️", "Print a workbook to PDF, or every sheet on one page as a collage."),
+)
+#: The commands `cells about` points at first.
+ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("datalayer cells serve [WORKBOOK]", "the Cells interface in your browser"),
+    ("datalayer cells new WORKBOOK", "an empty workbook"),
+    ("datalayer cells get | set WORKBOOK REF", "read or write a range"),
+    ("datalayer cells pdf WORKBOOK", "the print view as a PDF"),
+)
+ABOUT_LINK = "https://github.com/datalayer/cells"
+
+
 @app.command()
 def about() -> None:
-    """Print the version of datalayer_cells."""
-    typer.echo(__version__)
+    """What Cells is, and its version."""
+    print_about("☰ 🧮 Datalayer Cells", __version__, ABOUT_LINES, ABOUT_COMMANDS, ABOUT_LINK)
+
+
+def print_about(
+    title: str,
+    version: str,
+    lines: tuple[tuple[str, str], ...],
+    commands: tuple[tuple[str, str], ...],
+    link: str,
+) -> None:
+    """A title and version, a line per point (its emoji beside it), the first commands, a link."""
+    from rich.console import Console
+    from rich.padding import Padding
+    from rich.table import Table
+
+    console = Console()
+    points = Table.grid(padding=(0, 2))
+    points.add_column(no_wrap=True)
+    points.add_column()
+    for emoji, line in lines:
+        points.add_row(emoji, line)
+    starts = Table.grid(padding=(0, 2))
+    starts.add_column(style="green", no_wrap=True)
+    starts.add_column(style="dim")
+    for command, what in commands:
+        starts.add_row(command, what)
+    console.print()
+    console.print(f"[bold]{title}[/bold] [dim]{version}[/dim]", highlight=False)
+    console.print()
+    console.print(Padding(points, (0, 0, 0, 2)))
+    console.print()
+    console.print("  [bold]Start with[/bold]")
+    console.print(Padding(starts, (0, 0, 0, 4)))
+    console.print()
+    console.print(f"  📖 [link={link}]{link}[/link]", highlight=False)
+    console.print()
 
 
 # ── The Datalayer CLI plugin ──────────────────────────────────────────────

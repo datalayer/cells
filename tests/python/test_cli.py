@@ -60,7 +60,9 @@ def test_refusals_exit_non_zero_with_a_sentence(tmp_path: Path):
 
 
 def test_version_and_the_plugin():
-    assert runner.invoke(app, ["about"]).output.strip() == __version__
+    about = runner.invoke(app, ["about"]).output
+    assert __version__ in about
+    assert "Datalayer Cells" in about and "spreadsheet" in about and "cells serve" in about
     assert runner.invoke(app, ["version"]).exit_code != 0
     manifest, extension = plugin()
     assert manifest.name == "cells"
