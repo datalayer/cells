@@ -83,7 +83,7 @@ wb.save("budget.cells.json")
 datalayer cells serve budget.cells.json       # the interface, saving into the file
 datalayer cells pdf budget.cells.json         # the print view: budget.pdf
 datalayer cells collage budget.cells.json     # every sheet on one page, PNG and PDF
-datalayer cells new budget.cells.json         # an empty workbook (or `new q3/budget` in the store)
+datalayer cells new budget.cells.json         # a table and its chart to start from (or `new q3/budget` in the store)
 datalayer cells ls                            # the store (~/.datalayer/cells)
 datalayer cells show budget.cells.json
 datalayer cells get budget.cells.json 'Summary!A1:C4'

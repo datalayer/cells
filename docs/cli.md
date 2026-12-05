@@ -17,7 +17,7 @@ print it, collage it, and keep workbooks in a store.
 | `pdf WORKBOOK` | The workbook's print view saved as `<name>.pdf`: each sheet drawn whole on its own page (`--sheet` for one). |
 | `collage WORKBOOK` | Every sheet on one page, in a grid: `<name>-collage.png` and a one-page `<name>-collage.pdf`. |
 | `ls` | The workbooks of the store, one per line (`--json` for all of them). |
-| `new WORKBOOK` | Create an empty workbook: a file (a name ending in `.json`) or an id in the store; `--sheet` names its sheets (else `Sheet1`). An existing one is refused. |
+| `new WORKBOOK` | Create a workbook with a starter table (six months, a profit by formula, totals) and its column chart on the first sheet: a file (a name ending in `.json`) or an id in the store; `--sheet` names its sheets (else `Sheet1`). An existing one is refused. |
 | `show WORKBOOK` | The sheets of a workbook and the range each one uses (`--json` for the workbook). |
 | `delete ID` | Delete a workbook from the store (asks, unless `--yes`). |
 | `get WORKBOOK REF` | The values (or `--formulas`) of a range, tab-separated. |

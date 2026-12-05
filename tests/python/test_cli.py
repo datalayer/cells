@@ -231,13 +231,19 @@ def test_the_collage_crops_a_capture_to_its_drawing():
     assert _trim(Image.new("RGB", (30, 10), "white")).size == (30, 10)
 
 
-def test_new_creates_an_empty_workbook_as_a_file_or_in_the_store(tmp_path: Path):
+def test_new_creates_a_workbook_with_a_table_and_a_chart_as_a_file_or_in_the_store(tmp_path: Path):
     path = tmp_path / "budget.cells.json"
     made = runner.invoke(app, ["new", str(path), "--sheet", "Summary", "--sheet", "Data"])
     assert made.exit_code == 0, made.output
     assert made.output.strip() == f"Created {path}: 2 sheets, Summary, Data."
     assert Workbook.load(path).sheet_names == ["Summary", "Data"]
-    assert runner.invoke(app, ["show", str(path)]).output.splitlines() == ["Summary\tempty\t0 cells", "Data\tempty\t0 cells"]
+    assert runner.invoke(app, ["show", str(path)]).output.splitlines() == ["Summary\tA1:D8\t32 cells", "Data\tempty\t0 cells"]
+    # A table to start from: six months, a profit by formula, totals, and a column chart of it.
+    started = Workbook.load(path)
+    assert started.read("A1:C2") == [["Month", "Revenue", "Costs"], ["January", 12400, 8100]]
+    assert started.formulas("D2:D2") == [["=B2-C2"]] and started.formulas("B8:B8") == [["=SUM(B2:B7)"]]
+    [chart] = started.charts("Summary")
+    assert chart["type"] == "column" and chart["title"] == "Revenue and costs"
     again = runner.invoke(app, ["new", str(path)])
     assert again.exit_code == 1 and "There is a file" in again.output
 

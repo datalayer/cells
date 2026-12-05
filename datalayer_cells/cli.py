@@ -14,8 +14,8 @@ installed beside the Datalayer CLI, the ``cells`` group joins the
     datalayer cells pdf budget.cells.json              # its print view saved as budget.pdf
     datalayer cells collage budget.cells.json          # every sheet on one page: PNG and PDF
     datalayer cells ls                                 # what the store holds
-    datalayer cells new budget.cells.json --sheet Summary --sheet Data  # an empty workbook
-    datalayer cells new q3/budget                      # an empty workbook in the store
+    datalayer cells new budget.cells.json --sheet Summary --sheet Data  # a table and its chart
+    datalayer cells new q3/budget                      # a table and its chart, in the store
     datalayer cells show budget.cells.json             # the sheets and their used ranges
     datalayer cells delete <id>
     datalayer cells get budget.cells.json 'Summary!A1:C4'
@@ -199,6 +199,29 @@ def list_workbooks(
     Console().print(table)
 
 
+STARTER_ROWS: list[list[Any]] = [
+    ["Month", "Revenue", "Costs", "Profit"],
+    ["January", 12400, 8100, "=B2-C2"],
+    ["February", 13900, 8600, "=B3-C3"],
+    ["March", 15200, 9300, "=B4-C4"],
+    ["April", 14800, 9100, "=B5-C5"],
+    ["May", 16900, 9800, "=B6-C6"],
+    ["June", 18300, 10400, "=B7-C7"],
+    ["Total", "=SUM(B2:B7)", "=SUM(C2:C7)", "=SUM(D2:D7)"],
+]
+
+
+def starter_workbook(sheet: str) -> Workbook:
+    """A workbook to start from: a table of six months on ``sheet``, and a column chart of it."""
+    created = Workbook.from_rows([], name=sheet)
+    created.write("A1", STARTER_ROWS)
+    created.style("A1:D1", {"bold": True})
+    created.style("A8:D8", {"bold": True})
+    quoted = sheet.replace("'", "''")
+    created.add_chart("column", f"'{quoted}'!A1:C7", "F2:M18", title="Revenue and costs")
+    return created
+
+
 @app.command()
 def new(
     workbook: str = typer.Argument(
@@ -213,14 +236,16 @@ def new(
         None, "--sheet", help="A sheet's name; repeat the option for several (else one sheet, Sheet1)."
     ),
 ) -> None:
-    """Create an empty workbook, as a file or in the store.
+    """Create a workbook, as a file or in the store: a table and its chart to start from.
 
-    An existing file or stored workbook is refused, never replaced.
+    The first sheet holds a half-year of revenue and costs, a profit column
+    computed by formulas, and a column chart of the two. An existing file or
+    stored workbook is refused, never replaced.
     """
     names = sheets or ["Sheet1"]
     try:
         check_sheet_name(names[0])
-        created = Workbook.from_rows([], name=names[0])
+        created = starter_workbook(names[0])
         for name in names[1:]:
             created.add_sheet(name)
     except ValueError as error:
@@ -629,7 +654,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 #: The commands `cells about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
     ("datalayer cells serve [WORKBOOK]", "the Cells interface in your browser"),
-    ("datalayer cells new WORKBOOK", "an empty workbook"),
+    ("datalayer cells new WORKBOOK", "a workbook with a table and its chart"),
     ("datalayer cells get | set WORKBOOK REF", "read or write a range"),
     ("datalayer cells pdf WORKBOOK", "the print view as a PDF"),
 )
