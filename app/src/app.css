@@ -40,7 +40,9 @@ body,
 }
 
 .cells-app-list {
-  padding: 16px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
 }
 
 .cells-print {

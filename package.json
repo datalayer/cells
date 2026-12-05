@@ -144,6 +144,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
+    "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.21",
     "@datalayer/lexical-loro": "^1.0.8",
     "@datalayer/primer-addons": "^1.0.54",

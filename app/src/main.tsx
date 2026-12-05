@@ -26,8 +26,15 @@ import {
 } from '@datalayer/cells';
 import { CellsChartsPlugin } from '@datalayer/cells/charts';
 import { FormulaBar, SheetTabs, Toolbar } from '@datalayer/cells/chrome';
-import { DatalayerThemeProvider, themeConfigs } from '@datalayer/primer-addons';
-import { BaseStyles, Button, Flash } from '@primer/react';
+import { SvgCellArtifact } from '@datalayer/design';
+import {
+  Box,
+  Card,
+  DatalayerThemeProvider,
+  themeConfigs,
+  useColorPalette,
+} from '@datalayer/primer-addons';
+import { BaseStyles, Button, Flash, Heading, Text } from '@primer/react';
 import { StrictMode, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './app.css';
@@ -81,6 +88,92 @@ function newModel(workbook: CellsWorkbook, readOnly = false): CellsModel {
 
 const EMPTY: CellsWorkbook = { version: 1, sheets: [{ id: 's1', name: 'Sheet1', rows: {} }] };
 
+/** The measure the front page is set against, as on datalayer.design. */
+const FRONT_PAGE_WIDTH = 1200;
+
+const LABEL = {
+  fontFamily: 'mono',
+  fontSize: '11px',
+  fontWeight: 'bold',
+  letterSpacing: '0.16em',
+  textTransform: 'uppercase',
+  color: 'accent.fg',
+} as const;
+
+/** The small label that names a band, after a rule so it is not a stray line. */
+function Eyebrow({ children }: { children: ReactNode }) {
+  return (
+    <Box display="flex" alignItems="center" gap={2} mb={3}>
+      <Box width={24} height="1px" bg="accent.fg" opacity={0.5} />
+      <Text sx={LABEL}>{children}</Text>
+    </Box>
+  );
+}
+
+/** What Cells is, over its artwork: the hero card of the front page. */
+function Hero() {
+  const palette = useColorPalette();
+  return (
+    <Card variant="subtle" border shadow="none" position="relative" overflow="hidden">
+      {/* Decorative: the copy says what the drawing shows. */}
+      <Box
+        aria-hidden="true"
+        position="absolute"
+        top={0}
+        bottom={0}
+        right={0}
+        left={[0, 0, '40%']}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        opacity={0.9}
+        sx={{ '& svg': { maxHeight: '100% !important' } }}
+      >
+        <SvgCellArtifact />
+      </Box>
+      {/* The wash under the words, the artwork left alone above them. */}
+      <Box
+        position="absolute"
+        inset={0}
+        background={`linear-gradient(to top, ${palette.bg} 6%, ${palette.bg}D9 34%, ${palette.bg}00 78%)`}
+      />
+      <Box
+        position="relative"
+        p={[4, 5]}
+        minHeight={[340, 420, 460]}
+        display="flex"
+        flexDirection="column"
+        justifyContent="flex-end"
+      >
+        <Text sx={{ ...LABEL, mb: 3 }}>Datalayer Cells</Text>
+        <Text
+          as="h1"
+          sx={{
+            fontSize: [5, 6, 7],
+            lineHeight: 1.05,
+            letterSpacing: '-0.03em',
+            mt: 0,
+            mb: 3,
+            maxWidth: 880,
+            color: 'fg.default',
+          }}
+        >
+          Spreadsheets,
+          <br />
+          kept as data
+        </Text>
+        <Text
+          as="p"
+          sx={{ fontSize: [2, 3], lineHeight: 1.55, maxWidth: 720, color: 'fg.muted', m: 0 }}
+        >
+          Every workbook is a document — sheets, cells, formulas and charts — so it can be
+          versioned, generated, reviewed and recomputed like any other piece of data.
+        </Text>
+      </Box>
+    </Card>
+  );
+}
+
 function WorkbookList() {
   const [records, setRecords] = useState<readonly WorkbookRecord[] | null>(null);
   const [error, setError] = useState('');
@@ -102,21 +195,56 @@ function WorkbookList() {
     }
   };
   return (
-    <div className="cells-app-list">
-      <h1>Datalayer Cells</h1>
-      {error && <Flash variant="danger">{error}</Flash>}
-      {records === null && !error && <p>Loading…</p>}
-      {records !== null && records.length === 0 && <p>No workbooks yet.</p>}
-      <ul>
-        {(records ?? []).map((record) => (
-          <li key={record.id}>
-            <a href={`/cells/${record.id}`}>{record.id}</a> (
-            {record.workbook.sheets.map((s) => s.name).join(', ')})
-          </li>
-        ))}
-      </ul>
-      <Button onClick={create}>New workbook</Button>
-    </div>
+    <Box as="main" className="cells-app-list" px={[3, 4]} py={[4, 5]}>
+      <Box maxWidth={FRONT_PAGE_WIDTH} mx="auto">
+        <Hero />
+        <Box py={[4, 5]}>
+          <Eyebrow>Your workbooks</Eyebrow>
+          <Box
+            display="flex"
+            alignItems="center"
+            justifyContent="space-between"
+            flexWrap="wrap"
+            gap={3}
+            mb={3}
+          >
+            <Heading as="h2" sx={{ fontSize: 4, letterSpacing: '-0.02em', m: 0 }}>
+              Workbooks
+            </Heading>
+            <Button variant="primary" onClick={create}>
+              New workbook
+            </Button>
+          </Box>
+          {error && <Flash variant="danger">{error}</Flash>}
+          {records === null && !error && <Text sx={{ color: 'fg.muted' }}>Loading…</Text>}
+          {records !== null && records.length === 0 && (
+            <Text sx={{ color: 'fg.muted' }}>No workbooks yet; start a new one.</Text>
+          )}
+          {records !== null && records.length > 0 && (
+            <Box as="ul" listStyle="none" p={0} m={0}>
+              {records.map((record) => (
+                <Box
+                  as="li"
+                  key={record.id}
+                  display="flex"
+                  alignItems="baseline"
+                  flexWrap="wrap"
+                  gap={3}
+                  py={3}
+                  borderTop="1px solid"
+                  borderColor="border.subtle"
+                >
+                  <a href={`/cells/${record.id}`}>{record.id}</a>
+                  <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+                    {record.workbook.sheets.map((s) => s.name).join(', ')}
+                  </Text>
+                </Box>
+              ))}
+            </Box>
+          )}
+        </Box>
+      </Box>
+    </Box>
   );
 }
 
