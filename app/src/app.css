@@ -11,10 +11,13 @@ body,
   margin: 0;
 }
 
+/* The viewport's height, not 100%: the theme provider's wrappers between
+   #root and here have none, and the grid's flex: 1 came to 0 px. */
 .cells-app {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
 }
 
 .cells-app-header {
