@@ -303,3 +303,25 @@ def test_the_plugin_adds_the_group_and_keeps_the_house_style():
     group = get_command(app)
     names = group.list_commands(click.Context(group))
     assert names == sorted(names) and "ls" in names
+
+
+def test_a_workbook_address_answers_the_page_or_the_json_never_cached_as_one(tmp_path: Path):
+    """A browser that cached the page it navigated to answered the app's fetch of the JSON with it."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from datalayer_cells.api import build_cells_router
+    from datalayer_cells.storage import WorkbookStore
+
+    index = tmp_path / "index.html"
+    index.write_text("<!doctype html><title>Cells</title>")
+    store = WorkbookStore(tmp_path / "store")
+    store.put("", "c1", {"version": 1, "sheets": [{"id": "s1", "name": "Sheet1", "rows": {}}], "styles": [{}]})
+    app = FastAPI()
+    app.include_router(build_cells_router(store, index))
+    client = TestClient(app)
+    page = client.get("/cells/c1", headers={"accept": "text/html,*/*;q=0.8"})
+    assert page.text.startswith("<!doctype html>")
+    assert page.headers["vary"] == "Accept" and page.headers["cache-control"] == "no-cache"
+    data = client.get("/cells/c1", headers={"accept": "application/json"})
+    assert data.json()["id"] == "c1" and data.headers["vary"] == "Accept"
