@@ -47,8 +47,9 @@ const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/
 const PRINT_MAX_PX = 14000;
 
 const query = new URLSearchParams(window.location.search);
-const theme = query.get('theme') ?? 'datalayer';
-const colorMode = (query.get('mode') ?? 'auto') as ColorMode;
+// Metal, dark, unless the address asks otherwise (the print view does).
+const theme = query.get('theme') ?? 'metal';
+const colorMode = (query.get('mode') ?? 'dark') as ColorMode;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, headers: JSON_HEADERS });
@@ -60,7 +61,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 function Themed({ children }: { children: ReactNode }) {
-  const config = themeConfigs[theme] ?? themeConfigs.datalayer;
+  const config = themeConfigs[theme] ?? themeConfigs.metal;
   return (
     <DatalayerThemeProvider
       colorMode={colorMode}
