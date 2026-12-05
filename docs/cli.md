@@ -24,7 +24,7 @@ print it, collage it, and keep workbooks in a store.
 | `set WORKBOOK REF VALUE…` | Write a row of values from a cell, as typing them would, and save. |
 | `export WORKBOOK` | A sheet as CSV, or the workbook as canonical JSON (`--format`). |
 | `charts ls/add/remove WORKBOOK` | The charts of a sheet: list, add from a range, remove. |
-| `version` | The version of `datalayer_cells`. |
+| `about` | The version of `datalayer_cells`. |
 
 ```bash
 datalayer cells serve                         # the store's workbooks, and a new one

@@ -60,7 +60,8 @@ def test_refusals_exit_non_zero_with_a_sentence(tmp_path: Path):
 
 
 def test_version_and_the_plugin():
-    assert runner.invoke(app, ["version"]).output.strip() == __version__
+    assert runner.invoke(app, ["about"]).output.strip() == __version__
+    assert runner.invoke(app, ["version"]).exit_code != 0
     manifest, extension = plugin()
     assert manifest.name == "cells"
     assert manifest.emoji == "🧮"
@@ -288,7 +289,7 @@ def test_the_plugin_adds_the_group_and_keeps_the_house_style():
     extension.provide_cli(host)
     result = runner.invoke(host, ["cells", "--help"])
     assert result.exit_code == 0
-    for command in ("charts", "collage", "delete", "export", "get", "ls", "new", "pdf", "serve", "set", "show", "version"):
+    for command in ("charts", "collage", "delete", "export", "get", "ls", "new", "pdf", "serve", "set", "show", "about"):
         assert command in result.output and command in manifest.description
     assert help_style_violations(host) == []
     # Listed alphabetically, as the reactor's Typer lists them.

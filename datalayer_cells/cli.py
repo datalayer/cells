@@ -607,7 +607,7 @@ def charts_remove(
 
 
 @app.command()
-def version() -> None:
+def about() -> None:
     """Print the version of datalayer_cells."""
     typer.echo(__version__)
 
@@ -627,7 +627,7 @@ manifest = PluginManifest(
     name="cells",
     version=__version__,
     description=(
-        "The `cells` command group: charts, collage, delete, export, get, ls, new, pdf, serve, set, show, version."
+        "The `cells` command group: about, charts, collage, delete, export, get, ls, new, pdf, serve, set, show."
     ),
     emoji="🧮",
     author="Datalayer",
