@@ -61,8 +61,7 @@
       "types": "./lib/jupyter/index.d.ts",
       "import": "./lib/jupyter/index.js",
       "default": "./lib/jupyter/index.js"
-    },
-    "./style/cells.css": "./style/cells.css"
+    }
   },
   "typesVersions": {
     "*": {
@@ -93,8 +92,7 @@
     }
   },
   "files": [
-    "lib",
-    "style"
+    "lib"
   ],
   "keywords": [
     "datalayer",

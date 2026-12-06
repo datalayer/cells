@@ -89,6 +89,8 @@ import {
 import { CellsProvider, useCellsEditor } from './hooks.js';
 import { announce, type Messages } from './messages.js';
 import { autoTheme, type ColorMode, variantTheme } from './theme.js';
+import { SCROLLBAR_CLASS } from '@datalayer/primer-addons/lib/components/scroll-area/scrollbar';
+import { ScrollbarStyles } from '@datalayer/primer-addons/lib/components/scroll-area/ScrollbarStyles';
 
 /** What the imperative handle offers (`ref` on `<Spreadsheet>`). */
 export interface CellsHandle {
@@ -1558,11 +1560,14 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
                 pointerEvents: 'none',
               }}
             />
-            {/* The scroller, after the canvases so its scrollbars paint over them. */}
+            {/* The scroller, after the canvases so its scrollbars paint over them: primer-addons'
+                discreet scrollbars, in the cells theme's colours (its track the headers'). */}
+            <ScrollbarStyles />
             <div
               ref={scrollerRef}
               onScroll={onScroll}
               data-cells-scroller=""
+              className={SCROLLBAR_CLASS}
               style={{
                 position: 'absolute',
                 left: viewport ? viewport.panes.find((p) => p.name === 'main')!.x : 0,
@@ -1575,9 +1580,9 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
                 overflow: 'scroll',
                 ...(theme !== null && !theme.forcedColors
                   ? ({
-                      scrollbarColor: `${theme.textMuted} ${theme.headerBackground}`,
-                      '--cells-scrollbar-thumb': theme.textMuted,
-                      '--cells-scrollbar-track': theme.headerBackground,
+                      '--dla-scrollbar-thumb': theme.textMuted,
+                      '--dla-scrollbar-thumb-hover': theme.text,
+                      '--dla-scrollbar-track': theme.headerBackground,
                     } as CSSProperties)
                   : {}),
               }}
