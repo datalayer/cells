@@ -193,8 +193,8 @@ jobs:
         run: python -m pytest -q
       - name: The command
         run: |
-          datalayer-cells --help
-          datalayer-cells show tests/format/workbooks/mixed100k.json
+          cells --help
+          cells show tests/format/workbooks/mixed100k.json
           python -c "from datalayer_cells import __version__; print(__version__)"
       - name: Build the wheel and the sdist (not published here)
         run: |
