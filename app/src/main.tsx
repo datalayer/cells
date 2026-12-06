@@ -40,7 +40,7 @@ import { HomeIcon, TrashIcon } from '@primer/octicons-react';
 import { BaseStyles, Button, Flash, Heading, IconButton, Text, useConfirm } from '@primer/react';
 import { StrictMode, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import starterWorkbook from '../../datalayer_cells/starter_workbook.json';
+import starterWorkbook from '../../src/embed/starterWorkbook.json';
 import './app.css';
 
 interface WorkbookRecord {

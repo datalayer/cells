@@ -34,6 +34,7 @@ const ENTRIES = [
   'src/charts/index.ts',
   'src/plugin/index.ts',
   'src/jupyter/index.tsx',
+  'src/embed/index.ts',
 ];
 
 const config = ts.getParsedCommandLineOfConfigFile(
