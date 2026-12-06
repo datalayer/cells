@@ -48,7 +48,7 @@ path = "datalayer_cells/__version__.py"
 packages = ["datalayer_cells"]
 
 [tool.hatch.build.targets.sdist]
-include = ["datalayer_cells", "tests/python", "tests/format", "LICENSE", "README.md", "pyproject.toml"]
+include = ["datalayer_cells", "src/embed/starterWorkbook.json", "tests/python", "tests/format", "LICENSE", "README.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
