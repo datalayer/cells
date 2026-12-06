@@ -229,7 +229,9 @@ describe(`<Spreadsheet> (React ${reactVersion})`, () => {
     const div = mount(<Spreadsheet model={createCellsModel()} />);
     const scroller = div.querySelector<HTMLElement>('[data-cells-scroller]')!;
     expect(scroller.classList.contains('dla-scrollbar')).toBe(true);
-    expect(div.querySelector('style[data-primer-addons-scrollbar=".dla-scrollbar"]')).not.toBeNull();
+    expect(
+      div.querySelector('style[data-primer-addons-scrollbar=".dla-scrollbar"]'),
+    ).not.toBeNull();
     // The colours go through primer-addons' variables, no scrollbar-color of the grid's own.
     expect(scroller.style.getPropertyValue('scrollbar-color')).toBe('');
     expect(scroller.getAttribute('style')).not.toMatch(/--cells-scrollbar/);

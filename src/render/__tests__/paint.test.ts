@@ -294,7 +294,9 @@ describe('the paint rules', async () => {
       anchor: { row: 0, col: 0 },
       active: { row: 0, col: 0 },
     });
-    const without = paint(m, { overlay: true, showSelection: false, showHeaders: false }).toBuffer('image/png');
+    const without = paint(m, { overlay: true, showSelection: false, showHeaders: false }).toBuffer(
+      'image/png',
+    );
     const grid = paint(m, { overlay: false, showHeaders: false }).toBuffer('image/png');
     const drawn = paint(m, { overlay: true, showHeaders: false }).toBuffer('image/png');
     expect(Buffer.compare(without, grid)).toBe(0);
