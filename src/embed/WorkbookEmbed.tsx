@@ -23,7 +23,7 @@ import { createCellsModel } from '../core/index.js';
 import type { CellsWorkbook } from '../core/index.js';
 import { CellsProvider } from '../react/hooks.js';
 import { Spreadsheet } from '../react/Spreadsheet.js';
-import starter from './starterWorkbook.json';
+import starter from './starterWorkbook.json' with { type: 'json' };
 
 /** The workbook *New workbook* and `cells new` create, and the embed shows by default. */
 export const STARTER_WORKBOOK = starter as unknown as CellsWorkbook;
