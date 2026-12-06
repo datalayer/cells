@@ -557,3 +557,11 @@ Besides everything of `@datalayer/cells/core`:
 | [`useEditorKernel`](../src/jupyter/index.tsx)           | function | The runner's kernel for the editor: connected now, connecting, or failed (an error, or {@link KERNEL_CONNECT_TIMEOUT_MS} gone by).                                                                                                                                                                                                                         |
 | [`useHostColorMode`](../src/jupyter/theme.tsx)          | function | The colour mode the host shows: Primer's resolved one when a `ThemeProvider` is above, else the document's `data-color-mode`, else light.                                                                                                                                                                                                                  |
 | [`useRunnerKernel`](../src/jupyter/kernelStatus.tsx)    | function | The runner's kernel, followed: `undefined` before the first connect and after a reset.                                                                                                                                                                                                                                                                     |
+
+## `undefined`
+
+| Export                                                 | Kind     | What it is                                                                          |
+| ------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------- |
+| [`STARTER_WORKBOOK`](../src/embed/WorkbookEmbed.tsx)   | const    | The workbook _New workbook_ and `cells new` create, and the embed shows by default. |
+| [`WorkbookEmbed`](../src/embed/WorkbookEmbed.tsx)      | function | A workbook in a page: formula bar, grid and sheet tabs, in the host's theme.        |
+| [`WorkbookEmbedProps`](../src/embed/WorkbookEmbed.tsx) | type     | The props of {@link WorkbookEmbed}.                                                 |

@@ -214,7 +214,7 @@ STARTER_ROWS: list[list[Any]] = [
 def starter_workbook(sheet: str) -> Workbook:
     """A workbook to start from: a table of six months on ``sheet``, and a column chart of it.
 
-    The interface's *New workbook* creates the same: ``starter_workbook.json`` is this
+    The interface's *New workbook* creates the same: ``src/embed/starterWorkbook.json`` is this
     workbook on Sheet1, and a test keeps the two equal."""
     created = Workbook.from_rows([], name=sheet)
     created.write("A1", STARTER_ROWS)

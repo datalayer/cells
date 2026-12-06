@@ -61,6 +61,11 @@
       "types": "./lib/jupyter/index.d.ts",
       "import": "./lib/jupyter/index.js",
       "default": "./lib/jupyter/index.js"
+    },
+    "./embed": {
+      "types": "./lib/embed/index.d.ts",
+      "import": "./lib/embed/index.js",
+      "default": "./lib/embed/index.js"
     }
   },
   "typesVersions": {
@@ -88,6 +93,9 @@
       ],
       "jupyter": [
         "lib/jupyter/index.d.ts"
+      ],
+      "embed": [
+        "lib/embed/index.d.ts"
       ]
     }
   },

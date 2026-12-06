@@ -22,8 +22,11 @@ a live sheet in any MDX page with `<Cells>`.
 
 ## Install
 
+The integration is not published to npm: build it from this directory
+(see *The sample site* below) and install it into the site from its path. Its peers:
+
 ```bash
-npm install @datalayer/cells-docusaurus @datalayer/cells @datalayer/reactor @primer/react @primer/octicons-react @datalayer/primer-addons
+npm install @datalayer/cells @datalayer/reactor @primer/react @primer/octicons-react @datalayer/primer-addons
 ```
 
 ## Configure
