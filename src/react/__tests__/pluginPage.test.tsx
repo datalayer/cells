@@ -90,7 +90,7 @@ describe(`the plugin example page (React ${reactVersion})`, () => {
     // The Reactor contributions table: a row per Cells point, none of them empty.
     const rows = [
       ...div.querySelectorAll(
-        'table[aria-labelledby="reactor-contributions-table-title"] tbody tr',
+        'table[aria-labelledby^="reactor-contributions-table-title"] tbody tr',
       ),
     ];
     expect(rows).toHaveLength(19);

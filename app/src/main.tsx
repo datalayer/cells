@@ -31,7 +31,9 @@ import {
   Box,
   Card,
   DatalayerThemeProvider,
+  type ThemeVariant,
   themeConfigs,
+  themeVariants,
   useColorPalette,
 } from '@datalayer/primer-addons';
 import { HomeIcon, TrashIcon } from '@primer/octicons-react';
@@ -57,7 +59,8 @@ const PRINT_MAX_PX = 14000;
 
 const query = new URLSearchParams(window.location.search);
 // Metal, dark, unless the address asks otherwise (the print view does).
-const theme = query.get('theme') ?? 'metal';
+const requestedTheme = query.get('theme');
+const theme: ThemeVariant = themeVariants.find((variant) => variant === requestedTheme) ?? 'metal';
 const colorMode = (query.get('mode') ?? 'dark') as ColorMode;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -70,7 +73,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 function Themed({ children }: { children: ReactNode }) {
-  const config = themeConfigs[theme] ?? themeConfigs.metal;
+  const config = themeConfigs[theme];
   return (
     <DatalayerThemeProvider
       colorMode={colorMode}

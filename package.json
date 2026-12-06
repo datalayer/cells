@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/cells",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/cells.git"
@@ -61,8 +61,7 @@
       "types": "./lib/jupyter/index.d.ts",
       "import": "./lib/jupyter/index.js",
       "default": "./lib/jupyter/index.js"
-    },
-    "./style/cells.css": "./style/cells.css"
+    }
   },
   "typesVersions": {
     "*": {
@@ -93,8 +92,7 @@
     }
   },
   "files": [
-    "lib",
-    "style"
+    "lib"
   ],
   "keywords": [
     "datalayer",
@@ -128,7 +126,7 @@
   "peerDependencies": {
     "@datalayer/jupyter-react": "^2.0.21",
     "@datalayer/lexical-loro": "^1.0.8",
-    "@datalayer/primer-addons": "^1.0.54",
+    "@datalayer/primer-addons": "^1.0.61",
     "@datalayer/reactor": "^1.3.2",
     "@jupyter/ydoc": "^4.1.1",
     "@jupyterlab/cells": "^4.0.0",
@@ -147,7 +145,7 @@
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.21",
     "@datalayer/lexical-loro": "^1.0.8",
-    "@datalayer/primer-addons": "^1.0.54",
+    "@datalayer/primer-addons": "^1.0.61",
     "@datalayer/reactor": "^1.3.2",
     "@datalayer/reactor-commands": "^1.3.2",
     "@datalayer/reactor-shell": "^1.3.4",

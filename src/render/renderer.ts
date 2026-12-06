@@ -182,7 +182,11 @@ export class CanvasRenderer {
     this.#invalidateAll();
   }
 
-  setOptions(options: { showGridlines?: boolean; showHeaders?: boolean; showSelection?: boolean }): void {
+  setOptions(options: {
+    showGridlines?: boolean;
+    showHeaders?: boolean;
+    showSelection?: boolean;
+  }): void {
     const g = options.showGridlines ?? this.#showGridlines;
     const h = options.showHeaders ?? this.#showHeaders;
     const s = options.showSelection ?? this.#showSelection;

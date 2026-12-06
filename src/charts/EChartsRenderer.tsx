@@ -26,7 +26,8 @@ import * as reactEChartsCoreModule from 'echarts-for-react/lib/core';
  * element type (6 November 2026). Read it whichever way it came.
  */
 type CoreModule = { default?: unknown };
-const ReactEChartsCore = (((reactEChartsCoreModule as CoreModule).default as CoreModule | undefined)?.default ??
+const ReactEChartsCore = (((reactEChartsCoreModule as CoreModule).default as CoreModule | undefined)
+  ?.default ??
   (reactEChartsCoreModule as CoreModule).default ??
   reactEChartsCoreModule) as typeof import('echarts-for-react/lib/core').default;
 import type { ChartRendererProps } from '../points/index.js';
