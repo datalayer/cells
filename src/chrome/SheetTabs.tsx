@@ -90,6 +90,9 @@ export function SheetTabs(props: SheetTabsProps) {
               onKeyDown={(e) => onKeyDown(e, i)}
               style={{
                 padding: '2px 10px',
+                fontSize: 'var(--text-body-size-medium, 14px)',
+                lineHeight: 1.4,
+                whiteSpace: 'nowrap',
                 border: '1px solid var(--borderColor-muted, #d0d7de)',
                 borderBottom: selected
                   ? '2px solid var(--borderColor-accent-emphasis, #0969da)'

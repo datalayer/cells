@@ -182,6 +182,46 @@ const MIRROR_SETTLE_MS = 100;
 /** How long the pointer rests on a code cell with outputs before its preview opens, ms. */
 export const CODE_HOVER_MS = 300;
 
+/** Translate viewport pixels into the grid's layout pixels inside scaled hosts. */
+function layoutPoint(element: HTMLElement, clientX: number, clientY: number) {
+  const rect = element.getBoundingClientRect();
+  return {
+    x:
+      (clientX - rect.left) *
+      (element.offsetWidth && rect.width ? element.offsetWidth / rect.width : 1),
+    y:
+      (clientY - rect.top) *
+      (element.offsetHeight && rect.height ? element.offsetHeight / rect.height : 1),
+  };
+}
+
+/**
+ * How many canvas pixels the grid draws per layout pixel.
+ *
+ * Unscaled, it is the device's ratio: one canvas pixel per screen pixel, as
+ * sharp as text gets. Inside a host that scales the grid (a slide deck's
+ * transform, a CSS zoom), the browser resamples the canvas whatever its size,
+ * and a bitmap near the displayed size comes out foggy: the grid is drawn at
+ * twice the displayed resolution, as a whole number so that text and lines
+ * stay on the canvas' pixels, up to 4.
+ */
+export function rasterRatio(dpr: number, hostScale: number): number {
+  if (!(hostScale > 0) || Math.abs(hostScale - 1) < 0.01) return dpr;
+  return Math.min(4, Math.max(1, Math.ceil(2 * dpr * hostScale)));
+}
+
+/** The scale a host gives the grid: its drawn size over its layout size. */
+function hostScale(element: HTMLElement): number {
+  const { width, height } = element.getBoundingClientRect();
+  const x = width && element.offsetWidth ? width / element.offsetWidth : 1;
+  const y = height && element.offsetHeight ? height / element.offsetHeight : 1;
+  return Math.max(x, y);
+}
+
+function canvasPixelRatio(element: HTMLElement): number {
+  return rasterRatio(window.devicePixelRatio || 1, hostScale(element));
+}
+
 /**
  * Whether a pointer event is on the scroller's own scrollbars (past its client
  * box): the browser drags the thumb or pages on the track, the grid does not
@@ -192,10 +232,10 @@ function onScrollbar(
   scroller: HTMLElement | null,
 ): boolean {
   if (scroller === null || e.target !== scroller) return false;
-  const rect = scroller.getBoundingClientRect();
+  const { x, y } = layoutPoint(scroller, e.clientX, e.clientY);
   return (
-    e.clientX - rect.left >= scroller.clientLeft + scroller.clientWidth ||
-    e.clientY - rect.top >= scroller.clientTop + scroller.clientHeight
+    x >= scroller.clientLeft + scroller.clientWidth ||
+    y >= scroller.clientTop + scroller.clientHeight
   );
 }
 
@@ -393,7 +433,8 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
       rendererRef.current = renderer;
       renderer.setSheet(sheetId);
       renderer.setZoom(props_.current.zoom ?? 1);
-      if (size.width > 0) renderer.setSize(size.width, size.height, devicePixelRatio || 1);
+      if (size.width > 0)
+        renderer.setSize(size.width, size.height, canvasPixelRatio(rootRef.current!));
       setViewport(renderer.viewport);
       setMirrorViewport(renderer.viewport);
       return () => {
@@ -477,16 +518,26 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
           : { right: 0, bottom: 0 };
         setGutter((s) => (s.right === g.right && s.bottom === g.bottom ? s : g));
         const next = {
-          width: Math.max(0, Math.floor(rect.width) - g.right),
-          height: Math.max(0, Math.floor(rect.height) - g.bottom),
+          width: Math.max(0, (root.offsetWidth || Math.floor(rect.width)) - g.right),
+          height: Math.max(0, (root.offsetHeight || Math.floor(rect.height)) - g.bottom),
         };
         setSize((s) => (s.width === next.width && s.height === next.height ? s : next));
-        rendererRef.current?.setSize(next.width, next.height, devicePixelRatio || 1);
+        rendererRef.current?.setSize(next.width, next.height, canvasPixelRatio(root));
         syncView();
       };
       measure();
       const observer = new ResizeObserver(measure);
       observer.observe(root);
+      // A host can scale the grid (a deck's transform) without changing its layout box, and
+      // may set that scale in its own resize handler, after ours: measured now and a frame later.
+      let frame = 0;
+      const rescale = () => {
+        measure();
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(measure);
+      };
+      window.addEventListener('resize', rescale);
+      document.addEventListener('fullscreenchange', rescale);
       let media: MediaQueryList | null = null;
       const watchDpr = () => {
         media?.removeEventListener('change', onDpr);
@@ -503,6 +554,9 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
       watchDpr();
       return () => {
         observer.disconnect();
+        cancelAnimationFrame(frame);
+        window.removeEventListener('resize', rescale);
+        document.removeEventListener('fullscreenchange', rescale);
         media?.removeEventListener('change', onDpr);
       };
     }, [syncView]);
@@ -665,8 +719,8 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
                 ].find((el) => el.getAttribute('data-cells-chart') === chartId);
           if (frame !== undefined) {
             const f = frame.getBoundingClientRect();
-            const root = rootRef.current!.getBoundingClientRect();
-            setMenu({ x: f.left - root.left + 16, y: f.top - root.top + 16 });
+            const { x, y } = layoutPoint(rootRef.current!, f.left, f.top);
+            setMenu({ x: x + 16, y: y + 16 });
             return;
           }
           const sheetNow = model.sheet(r.sheet);
@@ -810,15 +864,15 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         const r = rendererRef.current;
         const root = rootRef.current;
         if (r === null || root === null) return undefined;
-        const rect = root.getBoundingClientRect();
-        const pane = paneAt(r.viewport, e.clientX - rect.left, e.clientY - rect.top);
+        const { x, y } = layoutPoint(root, e.clientX, e.clientY);
+        const pane = paneAt(r.viewport, x, y);
         if (pane === undefined) return undefined;
         const sheet = model.sheet(r.sheet);
         const box = cellRect(pane, r.viewport.zoom, sheet.rows, sheet.cols, cell.row, cell.col);
         return {
           ...box,
-          px: e.clientX - rect.left - box.x,
-          py: e.clientY - rect.top - box.y,
+          px: x - box.x,
+          py: y - box.y,
         };
       },
       [model],
@@ -1014,15 +1068,9 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         const r = rendererRef.current;
         const root = rootRef.current;
         if (r === null || root === null) return undefined;
-        const rect = root.getBoundingClientRect();
+        const { x, y } = layoutPoint(root, e.clientX, e.clientY);
         const sheet = model.sheet(r.sheet);
-        return headerAt(
-          r.viewport,
-          sheet.rows,
-          sheet.cols,
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-        );
+        return headerAt(r.viewport, sheet.rows, sheet.cols, x, y);
       },
       [model],
     );
@@ -1049,15 +1097,9 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         const r = rendererRef.current;
         const root = rootRef.current;
         if (r === null || root === null) return undefined;
-        const rect = root.getBoundingClientRect();
+        const { x, y } = layoutPoint(root, e.clientX, e.clientY);
         const sheet = model.sheet(r.sheet);
-        return cellAt(
-          r.viewport,
-          sheet.rows,
-          sheet.cols,
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-        );
+        return cellAt(r.viewport, sheet.rows, sheet.cols, x, y);
       },
       [model],
     );
@@ -1103,9 +1145,7 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         // The fill handle: a 24 × 24 px target around its square (WCAG 2.5.8).
         const handle = e.button === 0 && !model.readOnly ? fillHandleAt() : undefined;
         if (handle !== undefined) {
-          const rect = rootRef.current!.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
+          const { x, y } = layoutPoint(rootRef.current!, e.clientX, e.clientY);
           if (Math.abs(x - handle.x) <= 12 && Math.abs(y - handle.y) <= 12) {
             fillDrag.current = { source: handle.zone, target: handle.zone };
             setFillPreview(zoneBox(handle.zone));
@@ -1118,11 +1158,12 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
           const sheet = model.sheet(rendererRef.current.sheet);
           const axisOf = header.axis === 'rows' ? sheet.rows : sheet.cols;
           if (header.edge !== undefined && !model.readOnly) {
+            const point = layoutPoint(rootRef.current!, e.clientX, e.clientY);
             headerDrag.current = {
               kind: 'resize',
               axis: header.axis,
               index: header.edge,
-              start: header.axis === 'rows' ? e.clientY : e.clientX,
+              start: header.axis === 'rows' ? point.y : point.x,
               size: axisOf.sizeOf(header.edge),
             };
             setGuide({ axis: header.axis, at: header.axis === 'rows' ? header.y : header.x });
@@ -1244,21 +1285,19 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
             if (header !== undefined && header.axis === drag.axis)
               selectLines(drag.axis, drag.from, header.index);
           } else {
-            const root = rootRef.current!.getBoundingClientRect();
+            const { x, y } = layoutPoint(rootRef.current!, e.clientX, e.clientY);
             setGuide({
               axis: drag.axis,
-              at: drag.axis === 'rows' ? e.clientY - root.top : e.clientX - root.left,
+              at: drag.axis === 'rows' ? y : x,
             });
           }
           return;
         }
         const hover = headerAtPoint(e);
         const handle = fillHandleAt();
-        const rect = rootRef.current!.getBoundingClientRect();
+        const { x, y } = layoutPoint(rootRef.current!, e.clientX, e.clientY);
         const onHandle =
-          handle !== undefined &&
-          Math.abs(e.clientX - rect.left - handle.x) <= 12 &&
-          Math.abs(e.clientY - rect.top - handle.y) <= 12;
+          handle !== undefined && Math.abs(x - handle.x) <= 12 && Math.abs(y - handle.y) <= 12;
         rootRef.current!.style.cursor = onHandle
           ? 'crosshair'
           : hover?.edge !== undefined
@@ -1326,7 +1365,8 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         const r = rendererRef.current;
         if (r === null) return;
         const z = r.viewport.zoom;
-        const delta = ((drag.axis === 'rows' ? e.clientY : e.clientX) - drag.start) / z;
+        const { x, y } = layoutPoint(rootRef.current!, e.clientX, e.clientY);
+        const delta = ((drag.axis === 'rows' ? y : x) - drag.start) / z;
         const size = Math.max(4, Math.round(drag.size + delta));
         if (size === drag.size) return;
         // Every selected whole line takes the size, as Excel does, when the dragged one is among them.
@@ -1432,8 +1472,7 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         const onChart = (e.target as Element).closest?.('[data-cells-chart-holder]') != null;
         if (!onChart && (s.sheet !== r.sheet || !s.zones.some((z) => zoneContains(z, cell))))
           model.select(initialSelection(r.sheet, cell));
-        const rect = rootRef.current!.getBoundingClientRect();
-        setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+        setMenu(layoutPoint(rootRef.current!, e.clientX, e.clientY));
       },
       [model, pointToCell],
     );

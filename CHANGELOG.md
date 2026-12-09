@@ -9,6 +9,19 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.6 — 9 December 2026
+
+- **The grid is sharp inside a host that scales it** (a slide deck's transform,
+  a CSS zoom). Unscaled, the canvas keeps one pixel per device pixel. Scaled,
+  the browser resamples the canvas whatever its size, and a bitmap near the
+  displayed size came out foggy: the grid is now drawn at twice the displayed
+  resolution, as a whole ratio (up to 4), so text and lines stay on the canvas'
+  pixels. The scale is read again when the window resizes or goes full screen,
+  and a frame later, for a host that sets it in its own resize handler.
+- **Pointers follow the scale:** a click, a drag, a resize, the fill handle and
+  the context menu land on the cell under the pointer in a scaled host.
+- **Sheet tabs** keep their text size and stay on one line.
+
 ## 1.0.4 — 3 December 2026
 
 - **`datalayer cells` has `datalayer decks`' commands:** `serve [WORKBOOK]` (the

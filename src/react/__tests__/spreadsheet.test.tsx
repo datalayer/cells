@@ -18,6 +18,7 @@ import {
   Spreadsheet,
 } from '../../index.js';
 
+import { rasterRatio } from '../Spreadsheet.js';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** jsdom draws nothing: a 2D context that accepts every call, and a ResizeObserver that reports a size once. */
@@ -115,6 +116,54 @@ describe(`<Spreadsheet> (React ${reactVersion})`, () => {
       model.dispatch({ type: 'SET_CELLS', sheet: 's1', at: { row: 1, col: 1 }, cells: [['x']] });
     });
     expect(div.querySelector('[aria-live="polite"]')!.textContent).toBe('Edited B2');
+  });
+
+  it('draws at the device ratio unscaled, and at a whole ratio twice the displayed one when scaled', () => {
+    expect(rasterRatio(1, 1)).toBe(1);
+    expect(rasterRatio(1.25, 1)).toBe(1.25);
+    expect(rasterRatio(2, 1.004)).toBe(2);
+    expect(rasterRatio(1, 0.8)).toBe(2);
+    expect(rasterRatio(1, 1.3)).toBe(3);
+    expect(rasterRatio(2, 0.5)).toBe(2);
+    expect(rasterRatio(2, 1.6)).toBe(4);
+    expect(rasterRatio(1, 0)).toBe(1);
+  });
+
+  it('selects the same cell when the host scales the grid', () => {
+    const model = createCellsModel();
+    const div = mount(<Spreadsheet model={model} />);
+    const grid = div.querySelector<HTMLElement>('[role="grid"]')!;
+    const click = (clientX: number, clientY: number) => {
+      act(() => {
+        grid.dispatchEvent(
+          new MouseEvent('pointerdown', { clientX, clientY, button: 0, bubbles: true }),
+        );
+        grid.dispatchEvent(
+          new MouseEvent('pointerup', { clientX, clientY, button: 0, bubbles: true }),
+        );
+      });
+    };
+    click(180, 62);
+    const cell = model.selection.active;
+    expect(cell.col).toBeGreaterThan(0);
+    click(65, 34);
+    expect(model.selection.active).not.toEqual(cell);
+    const rect = grid.getBoundingClientRect();
+    Object.defineProperties(grid, {
+      offsetWidth: { value: rect.width },
+      offsetHeight: { value: rect.height },
+      getBoundingClientRect: {
+        value: () => ({ ...rect, width: rect.width / 2, height: rect.height / 2 }),
+      },
+    });
+    act(() => window.dispatchEvent(new Event('resize')));
+    const canvas = grid.querySelector('canvas')!;
+    // Scaled by its host, the grid is drawn at twice the displayed resolution, a whole ratio.
+    const ratio = rasterRatio(window.devicePixelRatio || 1, 0.5);
+    expect(canvas.width).toBe(Math.round(rect.width * ratio));
+    expect(canvas.height).toBe(Math.round(rect.height * ratio));
+    click(90, 31);
+    expect(model.selection.active).toEqual(cell);
   });
 
   it('offers the imperative handle', () => {
