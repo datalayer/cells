@@ -78,7 +78,10 @@ describe('the spreadsheet editor', () => {
         onStateChange={(s) => states.push(s)}
       />,
     );
-    expect(div.querySelector('[data-cells-editor]')).not.toBeNull();
+    expect(div.querySelector('[data-cells-spreadsheet-editor]')).not.toBeNull();
+    // The grid ignores pointer events that start inside `[data-cells-editor]` (the in-cell
+    // textarea): the editor's own wrapper must not carry that attribute, or the mouse does nothing.
+    expect(div.querySelector('[data-cells-spreadsheet-editor]')!.matches('[data-cells-editor]')).toBe(false);
     expect(div.querySelector('[role="toolbar"][aria-label="Spreadsheet toolbar"]')).not.toBeNull();
     expect(div.querySelector('[data-cells-formula-bar]')).not.toBeNull();
     expect(div.querySelector('[data-cells-status-bar]')).not.toBeNull();
@@ -135,7 +138,7 @@ describe('the spreadsheet editor', () => {
     const div = render(<SpreadsheetEditor ref={ref} store={store} />);
     expect(div.querySelector('[aria-busy="true"]')).not.toBeNull();
     await flush();
-    expect(div.querySelector('[data-cells-editor]')).not.toBeNull();
+    expect(div.querySelector('[data-cells-spreadsheet-editor]')).not.toBeNull();
     act(() => {
       ref.current!.model().dispatch({
         type: 'SET_CELLS',

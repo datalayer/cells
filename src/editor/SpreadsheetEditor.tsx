@@ -219,7 +219,7 @@ function HeldSpreadsheetEditor({
   return (
     <CellsProvider model={model}>
       <div
-        data-cells-editor=""
+        data-cells-spreadsheet-editor=""
         style={{ display: 'flex', flexDirection: 'column', height, minHeight: 0, gap: 4 }}
       >
         <div
