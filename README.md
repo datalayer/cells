@@ -4,6 +4,10 @@
 
 # ☰ 🧮 Datalayer Cells
 
+![The Datalayer Cells editor: values typed in a row, a SUM formula completed and filled down, the header row and the figures formatted from the toolbar, and a column chart inserted from the selection](https://images.datalayer.io/products/cells/cells-editor.gif)
+
+_`SpreadsheetEditor`: values, a formula filled down, formatting from the toolbar, and a chart of the selection._
+
 A spreadsheet drawn on canvas and exposed as a React component, over a
 headless model that also runs in Node and in workers. Cells is built on
 [Reactor](https://github.com/datalayer/reactor): every extension point (formula
