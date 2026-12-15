@@ -8,12 +8,14 @@
  * The formula bar: the name box (the active cell or range; type a reference
  * and Enter to go there) and the formula input, which shares the in-cell
  * editor's buffer: editing in one shows in the other. Enter commits, Escape
- * cancels; a refused commit is said beside the input.
+ * cancels, and so do the two buttons beside the input while a cell is being
+ * edited; a refused commit is said beside the input.
  *
  * @module chrome/FormulaBar
  */
 
-import { TextInput } from '@primer/react';
+import { CheckIcon, XIcon } from '@primer/octicons-react';
+import { IconButton, TextInput } from '@primer/react';
 import { useEffect, useId, useState } from 'react';
 import { isCellError } from '../core/values.js';
 import { columnLetters, zoneToA1 } from '../core/zone.js';
@@ -94,6 +96,30 @@ export function FormulaBar(props: FormulaBarProps) {
             setName(where);
             setError('');
           }
+        }}
+      />
+      <IconButton
+        icon={XIcon}
+        aria-label="Cancel the edit (Escape)"
+        size="small"
+        variant="invisible"
+        disabled={!editing}
+        data-cells-formula-cancel=""
+        onClick={() => {
+          editor.cancel();
+          setError('');
+        }}
+      />
+      <IconButton
+        icon={CheckIcon}
+        aria-label="Enter the value (Enter)"
+        size="small"
+        variant="invisible"
+        disabled={!editing}
+        data-cells-formula-accept=""
+        onClick={() => {
+          const result = editor.commit();
+          setError(result.ok ? '' : result.refusals.map((r) => r.message).join(' '));
         }}
       />
       <span aria-hidden="true" style={{ fontStyle: 'italic', opacity: 0.7 }}>

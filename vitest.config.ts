@@ -23,6 +23,7 @@ export default defineConfig({
       { find: /^@datalayer\/cells\/charts$/, replacement: src('charts/index.ts') },
       { find: /^@datalayer\/cells\/collab$/, replacement: src('collab/index.ts') },
       { find: /^@datalayer\/cells\/jupyter$/, replacement: src('jupyter/index.tsx') },
+      { find: /^@datalayer\/cells\/editor$/, replacement: src('editor/index.ts') },
     ],
   },
   test: {

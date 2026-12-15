@@ -283,7 +283,7 @@ const deleteLines =
 
 /** Toggle a style flag over the selection, by what the active cell has. */
 const toggle =
-  (flag: 'bold' | 'italic' | 'underline' | 'strike'): Action =>
+  (flag: 'bold' | 'italic' | 'underline' | 'strike' | 'wrap'): Action =>
   ({ model: m }) => {
     const sel = m.selection;
     const on = !m.style(sel.sheet, sel.active.row, sel.active.col)[flag];
@@ -305,6 +305,70 @@ const formatAs =
       return { ok: true } as const;
     });
   };
+
+/**
+ * Set style properties over every zone of the selection, as one undo step
+ * named `label`. What the toolbar's pickers (text colour, fill) call, and
+ * what the alignment and border commands are.
+ */
+export function styleSelection(m: CellsModel, label: string, style: Style): CommandResult {
+  const sel = m.selection;
+  return m.transact(label, () => {
+    for (const zone of sel.zones) check(m.dispatch({ type: 'SET_STYLE', sheet: sel.sheet, zone, style }));
+    return { ok: true } as const;
+  });
+}
+
+const styleAs =
+  (label: string, style: Style): Action =>
+  ({ model: m }) =>
+    styleSelection(m, label, style);
+
+/** The colour of the borders the toolbar draws: a mid grey that reads on a light and on a dark sheet. */
+export const BORDER_COLOR = '#6e7781';
+const SIDE = { style: 'thin', color: BORDER_COLOR } as const;
+
+/**
+ * A number format with one more or one fewer decimal place: the last digit
+ * placeholder of each section gains or loses a `0` after its point.
+ * `General` becomes `0.0` (more) or `0` (fewer); a format with no digit
+ * placeholder (a date, text) is given back as it is.
+ */
+export function withDecimals(format: string, delta: 1 | -1): string {
+  if (format === '' || format.toLowerCase() === 'general') return delta > 0 ? '0.0' : '0';
+  return format
+    .split(';')
+    .map((section) => {
+      // The last run of digit placeholders, with the decimals it has.
+      const at = /[0#](\.0+)?(?![^0#]*[0#])/.exec(section);
+      if (at === null) return section;
+      const decimals = at[1] === undefined ? 0 : at[1].length - 1;
+      const next = Math.max(0, decimals + delta);
+      const head = section.slice(0, at.index + 1);
+      const tail = section.slice(at.index + at[0].length);
+      return `${head}${next > 0 ? `.${'0'.repeat(next)}` : ''}${tail}`;
+    })
+    .join(';');
+}
+
+/** One more or one fewer decimal over the selection, from the active cell's format. */
+const decimals =
+  (delta: 1 | -1): Action =>
+  ({ model: m }) => {
+    const { sheet, active } = m.selection;
+    const format = withDecimals(m.style(sheet, active.row, active.col).format ?? 'General', delta);
+    return styleSelection(m, delta > 0 ? 'More decimals' : 'Fewer decimals', { format });
+  };
+
+/** Clear the styles of every zone of the selection, keeping what the cells hold, as one undo step. */
+const clearFormatting: Action = ({ model: m }) => {
+  const sel = m.selection;
+  return m.transact('Clear formatting', () => {
+    for (const zone of sel.zones)
+      check(m.dispatch({ type: 'CLEAR', sheet: sel.sheet, zone, what: 'styles' }));
+    return { ok: true } as const;
+  });
+};
 
 /** The built-in editing commands (bold, insert rows, undo, fit columns, …) as Reactor commands with their keybindings. */
 export const EDITING_COMMANDS: readonly CellsCommand[] = [
@@ -345,6 +409,25 @@ export const EDITING_COMMANDS: readonly CellsCommand[] = [
   command('formatGeneral', 'Clear the number format', formatAs('General'), {
     keybinding: 'Mod+Shift+~',
   }),
+  command('moreDecimals', 'More decimals', decimals(1)),
+  command('fewerDecimals', 'Fewer decimals', decimals(-1)),
+  command('alignLeft', 'Align left', styleAs('Align left', { align: 'left' }), {
+    keybinding: 'Mod+Shift+L',
+  }),
+  command('alignCenter', 'Align center', styleAs('Align center', { align: 'center' }), {
+    keybinding: 'Mod+Shift+E',
+  }),
+  command('alignRight', 'Align right', styleAs('Align right', { align: 'right' }), {
+    keybinding: 'Mod+Shift+R',
+  }),
+  command('wrapText', 'Wrap text', toggle('wrap')),
+  command(
+    'borderAll',
+    'All borders',
+    styleAs('All borders', { borders: { top: SIDE, right: SIDE, bottom: SIDE, left: SIDE } }),
+  ),
+  command('borderNone', 'No borders', styleAs('No borders', { borders: undefined })),
+  command('clearFormatting', 'Clear formatting', clearFormatting),
   command(
     'insert',
     'Insert rows above, or columns left of whole columns',
@@ -451,8 +534,21 @@ const TOOLBAR: readonly (readonly [string, string])[] = [
   ['formatPercent', 'number'],
   ['formatDate', 'number'],
   ['formatGeneral', 'number'],
+  ['fewerDecimals', 'number'],
+  ['moreDecimals', 'number'],
+  ['alignLeft', 'align'],
+  ['alignCenter', 'align'],
+  ['alignRight', 'align'],
+  ['wrapText', 'align'],
+  ['borderAll', 'borders'],
+  ['borderNone', 'borders'],
+  ['clearFormatting', 'borders'],
   ['merge', 'cells'],
   ['unmerge', 'cells'],
+  ['insertRowsBelow', 'insert'],
+  ['insertColumnsRight', 'insert'],
+  ['deleteRows', 'insert'],
+  ['deleteColumns', 'insert'],
   ['freezeHere', 'view'],
   ['unfreeze', 'view'],
 ];

@@ -9,6 +9,26 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## Unreleased
+
+- **The editor as one component**, `SpreadsheetEditor` from
+  `@datalayer/cells/editor`: the grid with its toolbar, formula bar and sheet
+  tabs, a status bar (sum, average and count of the selection; zoom from 50%
+  to 400%), a file menu (open an .xlsx or a workbook's .json; download as
+  .xlsx, .csv or .json) and Save with Ctrl+S / Cmd+S. It takes a model, a
+  workbook or a `{ load, save }` store (`memoryWorkbookStore`,
+  `localStorageWorkbookStore`) and needs no backend.
+- **A fuller toolbar.** Every built-in command has an icon and a name. New
+  commands, also in the command palette: align left, centre and right
+  (Mod+Shift+L / E / R), wrap text, more and fewer decimals, all borders and
+  no borders, clear formatting; insert and delete rows and columns are on the
+  toolbar. Bold, italic, underline, strikethrough, wrap and the alignment show
+  as pressed when the active cell has them. Two menus set the text colour and
+  the fill, a third starts a formula with a common function (`=SUM(` …);
+  `<Toolbar colors={false} functions={false}>` leaves them out.
+- **The formula bar has an Enter and a Cancel button**, on while a cell is
+  being edited.
+
 ## 1.0.6 — 9 December 2026
 
 - **The grid is sharp inside a host that scales it** (a slide deck's transform,

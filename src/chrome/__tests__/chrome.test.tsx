@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { type CellsModel, createCellsModel } from '../../core/index.js';
 import { CellsProvider } from '../../react/hooks.js';
+import { withDecimals } from '../../builtins/editing.js';
 import { FormulaBar, SheetTabs, Toolbar } from '../index.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -97,7 +98,22 @@ describe('the toolbar', () => {
     const groups = [...bar.querySelectorAll('[role="group"]')].map((g) =>
       g.getAttribute('aria-label'),
     );
-    expect(groups).toEqual(['history', 'text', 'number', 'cells', 'view', 'sort', 'charts']);
+    expect(groups).toEqual([
+      'history',
+      'text',
+      'number',
+      'align',
+      'borders',
+      'cells',
+      'insert',
+      'view',
+      'sort',
+      'colours',
+      'functions',
+      'charts',
+    ]);
+    // Every button is named: an icon alone says nothing to a screen reader.
+    for (const button of bar.querySelectorAll('button')) expect(nameOf(button) || button.textContent).not.toBe('');
     const bold = bar.querySelector('[data-command="cells.bold"]') as HTMLButtonElement;
     expect(nameOf(bold)).toMatch(/^Bold \(/);
     expect(bold.getAttribute('aria-pressed')).toBe('false');
@@ -215,5 +231,116 @@ describe('the sheet tabs', () => {
     key(input, 'Enter');
     expect(div.querySelector('[role="alert"]')?.textContent).toBeTruthy();
     expect(div.querySelector('input[aria-label="Rename Sheet1"]')).not.toBeNull();
+  });
+});
+
+describe('the toolbar, formatting', () => {
+  const run = async (div: HTMLElement, id: string) => {
+    act(() => (div.querySelector(`[data-command="${id}"]`) as HTMLButtonElement).click());
+    await flush();
+  };
+
+  it('aligns, wraps and borders the selection, and shows what the active cell has', async () => {
+    const m = model();
+    const div = render(m, <Toolbar />);
+    await run(div, 'cells.alignCenter');
+    expect(m.style('s1', 0, 0).align).toBe('center');
+    expect(
+      div.querySelector('[data-command="cells.alignCenter"]')!.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      div.querySelector('[data-command="cells.alignLeft"]')!.getAttribute('aria-pressed'),
+    ).toBe('false');
+    await run(div, 'cells.wrapText');
+    expect(m.style('s1', 0, 0).wrap).toBe(true);
+    await run(div, 'cells.borderAll');
+    expect(Object.keys(m.style('s1', 0, 0).borders ?? {}).sort()).toEqual([
+      'bottom',
+      'left',
+      'right',
+      'top',
+    ]);
+    await run(div, 'cells.borderNone');
+    expect(m.style('s1', 0, 0).borders).toBeUndefined();
+  });
+
+  it('adds and removes decimals, then clears the formatting and keeps the value', async () => {
+    const m = model();
+    const div = render(m, <Toolbar />);
+    await run(div, 'cells.moreDecimals');
+    expect(m.style('s1', 0, 0).format).toBe('0.0');
+    await run(div, 'cells.moreDecimals');
+    expect(m.style('s1', 0, 0).format).toBe('0.00');
+    await run(div, 'cells.fewerDecimals');
+    expect(m.style('s1', 0, 0).format).toBe('0.0');
+    await run(div, 'cells.bold');
+    await run(div, 'cells.clearFormatting');
+    expect(m.style('s1', 0, 0)).toEqual({});
+    expect(m.toRows({ top: 0, left: 0, bottom: 0, right: 0 })).toEqual([[3]]);
+    // One undo step each: the last undo brings bold and the format back.
+    await run(div, 'cells.undo');
+    expect(m.style('s1', 0, 0)).toEqual({ format: '0.0', bold: true });
+  });
+
+  it('keeps the rest of a number format when it changes its decimals', () => {
+    expect(withDecimals('General', 1)).toBe('0.0');
+    expect(withDecimals('General', -1)).toBe('0');
+    expect(withDecimals('#,##0.00', 1)).toBe('#,##0.000');
+    expect(withDecimals('#,##0.00', -1)).toBe('#,##0.0');
+    expect(withDecimals('0%', 1)).toBe('0.0%');
+    expect(withDecimals('0', -1)).toBe('0');
+    expect(withDecimals('#,##0.00;-#,##0.00', -1)).toBe('#,##0.0;-#,##0.0');
+    expect(withDecimals('@', 1)).toBe('@');
+  });
+
+  it('offers the text colour, the fill and the common functions as named menus', async () => {
+    const m = model();
+    const div = render(m, <Toolbar />);
+    const menus = [...div.querySelectorAll('[data-cells-color-menu]')];
+    expect(menus.map((b) => nameOf(b))).toEqual(['Text colour', 'Fill colour']);
+    const functions = div.querySelector('[data-cells-function-menu]') as HTMLButtonElement;
+    expect(nameOf(functions)).toMatch(/function/i);
+    act(() => functions.click());
+    await flush();
+    const sum = document.querySelector('[data-function="SUM"]') as HTMLElement;
+    expect(sum).not.toBeNull();
+    act(() => sum.click());
+    await flush();
+    const formula = render(m, <FormulaBar />).querySelector(
+      'input[aria-label="Formula"]',
+    ) as HTMLInputElement;
+    expect(formula.value).toBe('=SUM(');
+  });
+
+  it('leaves the colour and function menus out when the host says so', () => {
+    const div = render(model(), <Toolbar colors={false} functions={false} />);
+    expect(div.querySelector('[data-cells-color-menu]')).toBeNull();
+    expect(div.querySelector('[data-cells-function-menu]')).toBeNull();
+  });
+});
+
+describe('the formula bar, its buttons', () => {
+  it('enters and cancels the edit from two named buttons, off while nothing is edited', async () => {
+    const m = model();
+    const div = render(m, <FormulaBar />);
+    // Asked for again each time: a button that turns on or off may be drawn anew.
+    const accept = () => div.querySelector('[data-cells-formula-accept]') as HTMLButtonElement;
+    const cancel = () => div.querySelector('[data-cells-formula-cancel]') as HTMLButtonElement;
+    expect(nameOf(accept())).toBe('Enter the value (Enter)');
+    expect(nameOf(cancel())).toBe('Cancel the edit (Escape)');
+    expect(accept().disabled).toBe(true);
+    const formula = div.querySelector('input[aria-label="Formula"]') as HTMLInputElement;
+    act(() => formula.focus());
+    type(formula, '12');
+    expect(accept().disabled).toBe(false);
+    act(() => accept().click());
+    await flush();
+    expect(m.toRows({ top: 0, left: 0, bottom: 0, right: 0 })).toEqual([[12]]);
+    expect(accept().disabled).toBe(true);
+    act(() => formula.focus());
+    type(formula, '99');
+    act(() => cancel().click());
+    await flush();
+    expect(m.toRows({ top: 0, left: 0, bottom: 0, right: 0 })).toEqual([[12]]);
   });
 });

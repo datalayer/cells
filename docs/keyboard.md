@@ -90,6 +90,7 @@ A plugin's cell type lists its own keys (`activateOn`).
 | -------------------------- | ------------------------------------------ |
 | Mod+B, Mod+I, Mod+U        | `cells.bold`, `cells.italic`, `cells.underline` |
 | Mod+5                      | `cells.strikethrough`                      |
+| Mod+Shift+L, Mod+Shift+E, Mod+Shift+R | `cells.alignLeft`, `cells.alignCenter`, `cells.alignRight` |
 | Mod+Shift+!                | `cells.formatNumber`                       |
 | Mod+Shift+$                | `cells.formatCurrency`                     |
 | Mod+Shift+%                | `cells.formatPercent`                      |

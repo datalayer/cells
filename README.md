@@ -35,6 +35,7 @@ light and dark.
 | `@datalayer/cells/collab` | real-time collaboration over Loro                       |
 | `@datalayer/cells/chrome` | toolbar, formula bar and sheet tabs                     |
 | `@datalayer/cells/charts` | charts drawn with Apache ECharts (an optional peer)     |
+| `@datalayer/cells/editor` | the whole editor as one component: grid, chrome, file menu, status bar, Save |
 | `@datalayer/cells/plugin` | views for a Reactor shell                               |
 
 ```bash
@@ -46,6 +47,39 @@ required peers: the grid's context menu, the chrome and the named themes are
 Primer. `loro-crdt` (`./collab`), `@datalayer/lexical-loro` (its transport),
 `echarts` and `echarts-for-react` (`./charts`) are optional peers, installed
 by the hosts that use those entries.
+
+## The editor, as one component
+
+`SpreadsheetEditor` puts the grid, the toolbar, the formula bar, the sheet
+tabs, a status bar (sum, average and count of the selection; zoom) and a file
+menu (open an .xlsx or a workbook's .json; download as .xlsx, .csv or .json)
+in one component. It needs no backend:
+
+```tsx
+import { SpreadsheetEditor, localStorageWorkbookStore } from '@datalayer/cells/editor';
+
+// A workbook kept in this browser.
+<SpreadsheetEditor store={localStorageWorkbookStore('my-workbook', initialWorkbook)} />
+
+// Or your own persistence: Save (and Ctrl+S / Cmd+S) hands you the workbook.
+<SpreadsheetEditor defaultValue={workbook} onSave={(workbook) => api.put(workbook)} />
+
+// Or a model you built, to join a collaboration room with it.
+<SpreadsheetEditor model={model} status="Live with 2 others" />
+```
+
+| Prop | What it does |
+| --- | --- |
+| `model` / `defaultValue` / `store` | the workbook: a model of yours, a workbook the editor builds its model from, or a `{ load, save }` store |
+| `onChange(model)` | after every change |
+| `onSave(workbook)` | Save and Ctrl+S; without it (and without a store) there is no Save |
+| `hideSave`, `onStateChange({ dirty, saving })`, `ref` (`save()`, `model()`, `markSaved()`) | for a host that draws its own Save |
+| `readOnly` | show, change nothing (no toolbar) |
+| `files`, `fileName` | the file menu, and the name of what it downloads |
+| `status`, `actions` | a line and more buttons in the editor's bar |
+| `onNotice` | told what to say (saved, refused); absent, the editor says it itself |
+
+The editor fills its parent, which must have a height (or pass `height`).
 
 Cells is built on [Reactor](https://github.com/datalayer/reactor): every
 extension point is a `datalayer.cells.*` contribution point, and the built-in

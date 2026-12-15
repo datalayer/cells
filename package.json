@@ -66,6 +66,11 @@
       "types": "./lib/embed/index.d.ts",
       "import": "./lib/embed/index.js",
       "default": "./lib/embed/index.js"
+    },
+    "./editor": {
+      "types": "./lib/editor/index.d.ts",
+      "import": "./lib/editor/index.js",
+      "default": "./lib/editor/index.js"
     }
   },
   "typesVersions": {
@@ -96,6 +101,9 @@
       ],
       "embed": [
         "lib/embed/index.d.ts"
+      ],
+      "editor": [
+        "lib/editor/index.d.ts"
       ]
     }
   },
