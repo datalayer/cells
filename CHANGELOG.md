@@ -9,7 +9,7 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
-## Unreleased
+## 1.0.7 — 17 December 2026
 
 - **The interface is a Reactor shell**, as the decks' and the documents' are:
   the workbooks and the plugins manager in the sidebar, where each plugin is

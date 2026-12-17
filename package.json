@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/cells",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/cells.git"
@@ -158,7 +158,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
-    "@datalayer/agent-runtimes": "^1.13.54",
+    "@datalayer/agent-runtimes": "^1.13.55",
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.21",
     "@datalayer/lexical-loro": "^1.0.8",

@@ -177,10 +177,11 @@ function HeldSpreadsheetEditor({
     }
   }, [model, onSave, tell]);
 
-  useImperativeHandle(handle, () => ({ save, model: () => model, markSaved: () => setDirty(false) }), [
-    save,
-    model,
-  ]);
+  useImperativeHandle(
+    handle,
+    () => ({ save, model: () => model, markSaved: () => setDirty(false) }),
+    [save, model],
+  );
   useEffect(() => {
     onStateChange?.({ dirty, saving });
   }, [onStateChange, dirty, saving]);
@@ -236,7 +237,10 @@ function HeldSpreadsheetEditor({
                 <ActionMenu.Overlay width="medium">
                   <ActionList>
                     {!model.readOnly && (
-                      <ActionList.Item onSelect={() => picker.current?.click()} data-cells-file="open">
+                      <ActionList.Item
+                        onSelect={() => picker.current?.click()}
+                        data-cells-file="open"
+                      >
                         Open a file…
                         <ActionList.Description variant="block">
                           An .xlsx, or a workbook's .json. It replaces this workbook.
@@ -259,7 +263,11 @@ function HeldSpreadsheetEditor({
                     <ActionList.Item
                       data-cells-file="csv"
                       onSelect={() =>
-                        download(`${fileName}.csv`, 'text/csv', toCsv(model, { sheet: model.selection.sheet }))
+                        download(
+                          `${fileName}.csv`,
+                          'text/csv',
+                          toCsv(model, { sheet: model.selection.sheet }),
+                        )
                       }
                     >
                       Download this sheet as CSV
@@ -267,7 +275,11 @@ function HeldSpreadsheetEditor({
                     <ActionList.Item
                       data-cells-file="json"
                       onSelect={() =>
-                        download(`${fileName}.cells.json`, 'application/json', JSON.stringify(model.toJSON()))
+                        download(
+                          `${fileName}.cells.json`,
+                          'application/json',
+                          JSON.stringify(model.toJSON()),
+                        )
                       }
                     >
                       Download the workbook (.json)
@@ -289,7 +301,10 @@ function HeldSpreadsheetEditor({
               if (file) void open(file);
             }}
           />
-          <span style={{ fontSize: 12, opacity: 0.8, flex: 1, minWidth: 0 }} data-cells-editor-status="">
+          <span
+            style={{ fontSize: 12, opacity: 0.8, flex: 1, minWidth: 0 }}
+            data-cells-editor-status=""
+          >
             {status}
           </span>
           {!onNotice && (
@@ -332,7 +347,9 @@ function HeldSpreadsheetEditor({
             overflow: 'hidden',
           }}
         >
-          {!model.readOnly && <Toolbar onError={(message) => tell({ message, variant: 'error' })} />}
+          {!model.readOnly && (
+            <Toolbar onError={(message) => tell({ message, variant: 'error' })} />
+          )}
           <FormulaBar />
           <div style={{ flex: 1, minHeight: 0 }}>
             <Spreadsheet model={model} aria-label={label} zoom={zoom} />
@@ -346,7 +363,10 @@ function HeldSpreadsheetEditor({
 }
 
 /** The model of a workbook, or the sentence saying why it cannot be built. */
-function build(workbook: CellsWorkbook, readOnly: boolean): { model?: CellsModel; problem?: string } {
+function build(
+  workbook: CellsWorkbook,
+  readOnly: boolean,
+): { model?: CellsModel; problem?: string } {
   try {
     // The engine validates the whole workbook before it loads it, and names the first field it refuses.
     return { model: createCellsModel({ data: workbook, readOnly, plugins: [CellsChartsPlugin] }) };
@@ -364,15 +384,23 @@ export const SpreadsheetEditor = forwardRef<SpreadsheetEditorHandle, Spreadsheet
   function SpreadsheetEditor({ model, defaultValue, store, readOnly = false, ...props }, handle) {
     // A workbook given: its model, built once.
     const given = useMemo(
-      () => (model === undefined && defaultValue !== undefined ? build(defaultValue, readOnly) : undefined),
+      () =>
+        model === undefined && defaultValue !== undefined
+          ? build(defaultValue, readOnly)
+          : undefined,
       // Uncontrolled: the first workbook is the one edited.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [model === undefined],
     );
     // A store: its workbook loaded, then its model.
-    const [loaded, setLoaded] = useState<{ store: WorkbookStore; model?: CellsModel; problem?: string }>();
+    const [loaded, setLoaded] = useState<{
+      store: WorkbookStore;
+      model?: CellsModel;
+      problem?: string;
+    }>();
     useEffect(() => {
-      if (model !== undefined || defaultValue !== undefined || store === undefined) return undefined;
+      if (model !== undefined || defaultValue !== undefined || store === undefined)
+        return undefined;
       let current = true;
       Promise.resolve()
         .then(() => store.load())
@@ -389,7 +417,8 @@ export const SpreadsheetEditor = forwardRef<SpreadsheetEditorHandle, Spreadsheet
     }, [store, model === undefined, defaultValue === undefined]);
     const storeSave = useCallback((workbook: CellsWorkbook) => store?.save(workbook), [store]);
 
-    if (model !== undefined) return <HeldSpreadsheetEditor {...props} held={model} handle={handle} />;
+    if (model !== undefined)
+      return <HeldSpreadsheetEditor {...props} held={model} handle={handle} />;
     if (given !== undefined) {
       return given.model ? (
         <HeldSpreadsheetEditor {...props} held={given.model} handle={handle} />
