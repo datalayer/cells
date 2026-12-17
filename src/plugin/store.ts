@@ -14,7 +14,9 @@
  * `datalayer cells serve`), the list is what the backend holds, and every
  * change is written to it: a new workbook, a rename, a deletion, and the open
  * grid's edits, a moment after they stop. The page answers at once and the
- * write follows; one that fails is said in the state's `error`.
+ * write follows; one that fails is said in the state's `error`, and is made
+ * again with the workbook's next change: what the backend holds of a workbook
+ * (`Item.stored`) is what it answered, never what was asked of it.
  *
  * @module plugin/store
  */
@@ -43,6 +45,15 @@ interface Item {
   written?: Promise<void>;
   /** The save that waits for the edits to stop. */
   timer?: ReturnType<typeof setTimeout>;
+  /** The id the backend holds it under; none until its creation was answered. */
+  stored?: string;
+  /** The id of a creation the backend has not answered yet. */
+  creating?: string;
+  /** The ids it was renamed from that the backend still holds: to delete. */
+  left?: Set<string>;
+  /** How it stands with the backend, and what the backend last refused of it. */
+  saving?: WorkbookSaving;
+  error?: string;
 }
 
 /** Where the workbooks are kept, and what *New workbook* starts from. */
@@ -61,13 +72,17 @@ interface State {
   readonly open: string | null;
   /** How the open workbook stands with the backend. */
   readonly saving?: WorkbookSaving;
-  /** What the backend last refused. */
+  /** What the backend last refused: of the open workbook, else of the list or of another one, named. */
   readonly error?: string;
+  /** The backend has not said yet what it holds: no workbook is made until then. */
+  readonly loading?: boolean;
 }
 
 /** A workbook opened from a file the server was given: it is saved in place, under its file's name. */
 const OPENED = 'opened/';
 const SAVE_DELAY_MS = 800;
+/** The longest address segment the backend files a workbook under. */
+const SLUG_MAX = 64;
 
 const items = new Map<string, Item>();
 let open: string | null = null;
@@ -75,15 +90,31 @@ let state: State = { workbooks: [], open: null };
 const listeners = new Set<() => void>();
 let counter = 0;
 let backend: WorkbooksBackend | undefined;
-let saving: WorkbookSaving | undefined;
-let error: string | undefined;
+/** What went wrong when the list was last asked for. */
+let listError: string | undefined;
+let loading = false;
+/** The workbooks deleted here that the backend still holds. */
+const deleting = new Set<Item>();
+/** For each listing under way, the ids the backend let go of since it was asked. */
+const listings = new Set<Set<string>>();
+
+const errorNow = (): string | undefined => {
+  const shown = open === null ? undefined : items.get(open)?.error;
+  if (shown !== undefined) return shown;
+  if (listError !== undefined) return listError;
+  for (const item of [...items.values(), ...deleting])
+    if (item.error !== undefined) return `${item.title}: ${item.error}`;
+  return undefined;
+};
 
 function changed(): void {
+  const error = errorNow();
   state = {
     workbooks: [...items.values()].map(({ id, title }) => ({ id, title })),
     open,
-    ...(backend ? { saving: saving ?? 'saved' } : {}),
+    ...(backend ? { saving: (open !== null && items.get(open)?.saving) || 'saved' } : {}),
     ...(error ? { error } : {}),
+    ...(loading ? { loading } : {}),
   };
   for (const l of [...listeners]) l();
 }
@@ -121,7 +152,7 @@ export function registerWorkbooks(entries: readonly WorkbookEntry[], source = 'h
 async function request<T>(to: WorkbooksBackend, path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${to.url}/cells${path}`, {
     ...init,
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init?.headers },
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { detail?: string };
@@ -134,23 +165,21 @@ async function request<T>(to: WorkbooksBackend, path: string, init?: RequestInit
 function write(item: Item, run: (to: WorkbooksBackend) => Promise<unknown>): Promise<void> {
   const to = backend;
   if (to === undefined) return Promise.resolve();
-  const shown = (next: WorkbookSaving) => {
-    if (item.id === open) saving = next;
-  };
   item.written = (item.written ?? Promise.resolve())
     .then(() => {
-      shown('saving');
+      item.saving = 'saving';
       changed();
       return run(to);
     })
     .then(
       () => {
-        shown('saved');
-        error = undefined;
+        // Edited again while it was written: a save waits for those edits.
+        item.saving = item.timer === undefined ? 'saved' : 'edited';
+        item.error = undefined;
       },
       (failure: unknown) => {
-        shown('failed');
-        error = failure instanceof Error ? failure.message : String(failure);
+        item.saving = 'failed';
+        item.error = failure instanceof Error ? failure.message : String(failure);
       },
     )
     .then(changed);
@@ -169,7 +198,21 @@ const slugOf = (title: string): string =>
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'untitled';
+    .replace(/^-+|-+$/g, '')
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/, '') || 'untitled';
+
+/**
+ * Whether an id is a workbook's, here or in the backend: one being created,
+ * renamed or deleted keeps its id until the backend answered, so that no
+ * other workbook is written there and then erased.
+ */
+const taken = (id: string, by?: Item): boolean =>
+  (items.has(id) && items.get(id) !== by) ||
+  [...items.values(), ...deleting].some(
+    (item) =>
+      item.left?.has(id) === true || (item !== by && (item.stored === id || item.creating === id)),
+  );
 
 const content = (item: Item): CellsWorkbook => {
   const workbook = item.model?.toJSON() ?? item.data;
@@ -177,13 +220,42 @@ const content = (item: Item): CellsWorkbook => {
   return workbook;
 };
 
-const save = (item: Item, method: 'POST' | 'PUT'): Promise<void> =>
-  write(item, (to) =>
-    request(to, method === 'PUT' ? `/${item.id}` : '', {
-      method,
-      body: JSON.stringify({ ...address(item.id), workbook: content(item) }),
-    }),
-  );
+/** Delete what the backend holds under an id; what it no longer holds is deleted. */
+async function drop(to: WorkbooksBackend, id: string): Promise<void> {
+  await request(to, `/${id}`, { method: 'DELETE' });
+  for (const gone of listings) gone.add(id);
+}
+
+/**
+ * Write a workbook where the backend holds it: created when it holds none yet,
+ * saved in place, or, renamed, written under its new id before the old one
+ * goes, so that a failure between the two loses nothing. What failed before is
+ * done again: a creation is retried as a creation.
+ */
+const save = (item: Item): Promise<void> => {
+  clearTimeout(item.timer);
+  item.timer = undefined;
+  return write(item, async (to) => {
+    const id = item.id;
+    const body = JSON.stringify({ ...address(id), workbook: content(item) });
+    if (item.stored === id) await request(to, `/${id}`, { method: 'PUT', body });
+    else {
+      item.creating = id;
+      try {
+        // Refused when the backend holds another workbook there.
+        await request(to, '', { method: 'POST', body, headers: { 'If-None-Match': '*' } });
+      } finally {
+        item.creating = undefined;
+      }
+      if (item.stored !== undefined) (item.left ??= new Set()).add(item.stored);
+      item.stored = id;
+    }
+    for (const old of [...(item.left ?? [])]) {
+      await drop(to, old);
+      item.left?.delete(old);
+    }
+  });
+};
 
 /**
  * Keep the shell's workbooks in a backend, or (with `undefined`) in the page
@@ -194,30 +266,44 @@ export function configureWorkbooksBackend(next: WorkbooksBackend | undefined): v
   changed();
 }
 
-/** List what the backend holds, in place of what it held before. */
+/**
+ * List what the backend holds, in place of what it held before. What was made,
+ * renamed or deleted here since it was asked is newer than its answer, and stays.
+ */
 export async function loadWorkbooks(): Promise<void> {
   if (backend === undefined) return;
+  const known = new Map([...items].filter(([id, item]) => item.stored === id));
+  const gone = new Set<string>();
+  listings.add(gone);
+  loading = true;
+  changed();
   try {
     const records = await request<{ id: string; workbook: CellsWorkbook }[]>(backend, '');
     const held = new Set(records.map((record) => record.id));
-    for (const item of [...items.values()])
-      if (item.source === 'server' && !held.has(item.id)) items.delete(item.id);
+    for (const [id, item] of known) if (!held.has(id) && items.get(id) === item) items.delete(id);
     for (const { id, workbook } of records)
-      if (!items.has(id)) items.set(id, { id, title: id, data: workbook, source: 'server' });
+      if (!gone.has(id) && !taken(id))
+        items.set(id, { id, title: id, data: workbook, source: 'server', stored: id });
     if (open !== null && !items.has(open)) open = null;
-    error = undefined;
+    listError = undefined;
   } catch (failure) {
-    error = failure instanceof Error ? failure.message : String(failure);
+    listError = failure instanceof Error ? failure.message : String(failure);
   }
+  listings.delete(gone);
+  loading = listings.size > 0;
   changed();
 }
 
 /** A new workbook, opened; its id. Empty, or what `data` holds. */
 export function createWorkbook(title?: string, data?: CellsWorkbook): string {
   if (backend !== undefined) {
+    if (loading) throw new Error('The workbooks are still being listed: try again in a moment.');
     const slug = slugOf(title ?? 'untitled');
     let id = slug;
-    for (let n = 2; items.has(id); n += 1) id = `${slug}-${n}`;
+    for (let n = 2; taken(id); n += 1) {
+      const suffix = `-${n}`;
+      id = `${slug.slice(0, SLUG_MAX - suffix.length)}${suffix}`;
+    }
     const item: Item = {
       id,
       title: id,
@@ -226,7 +312,7 @@ export function createWorkbook(title?: string, data?: CellsWorkbook): string {
     };
     items.set(id, item);
     open = id;
-    void save(item, 'POST');
+    void save(item);
     changed();
     return id;
   }
@@ -247,7 +333,6 @@ export function startWorkbook(): string {
 /** Open a workbook of the shell's list. */
 export function openWorkbook(id: string): void {
   if (!items.has(id)) throw new Error(`There is no workbook '${id}'.`);
-  if (open !== id) saving = undefined;
   open = id;
   changed();
 }
@@ -276,21 +361,13 @@ export function renameWorkbook(id: string, title: string): string {
   const { collection } = address(id);
   const next = `${collection ? `${collection}/` : ''}${slugOf(address(title).slug)}`;
   if (next === id) return id;
-  if (items.has(next)) throw new Error(`There is a workbook '${next}' already.`);
-  clearTimeout(item.timer);
+  if (taken(next, item)) throw new Error(`There is a workbook '${next}' already.`);
   items.delete(id);
   item.id = next;
   item.title = next;
   items.set(next, item);
   if (open === id) open = next;
-  // Written under its new name before the old one goes: a failure between the two loses nothing.
-  void write(item, async (to) => {
-    await request(to, '', {
-      method: 'POST',
-      body: JSON.stringify({ ...address(next), workbook: content(item) }),
-    });
-    await request(to, `/${id}`, { method: 'DELETE' });
-  });
+  void save(item);
   changed();
   return next;
 }
@@ -303,9 +380,26 @@ export function removeWorkbook(id: string): void {
     throw new Error(`'${id}' is a file opened in place: delete the file itself.`);
   items.delete(id);
   clearTimeout(item.timer);
+  item.timer = undefined;
   if (open === id) open = null;
-  if (item.source === 'server')
-    void write(item, (to) => request(to, `/${id}`, { method: 'DELETE' }));
+  if (item.source === 'server') {
+    deleting.add(item);
+    void write(item, async (to) => {
+      for (const held of [
+        ...(item.left ?? []),
+        ...(item.stored === undefined ? [] : [item.stored]),
+      ]) {
+        await drop(to, held);
+        item.left?.delete(held);
+        if (item.stored === held) item.stored = undefined;
+      }
+    }).then(() => {
+      if (!deleting.delete(item)) return;
+      // Still in the backend: still in the list, with what it answered.
+      if (item.error !== undefined && !items.has(item.id)) items.set(item.id, item);
+      changed();
+    });
+  }
   changed();
 }
 
@@ -322,10 +416,11 @@ export function workbookModel(id: string, platform: ReactorPlatform): CellsModel
     // The listeners run as the grid changes: the state is told after, outside of a render.
     if (item.source === 'server')
       model.subscribe(() => {
+        if (items.get(item.id) !== item) return;
         clearTimeout(item.timer);
-        item.timer = setTimeout(() => void save(item, 'PUT'), SAVE_DELAY_MS);
-        if (item.id === open && saving !== 'edited') {
-          saving = 'edited';
+        item.timer = setTimeout(() => void save(item), SAVE_DELAY_MS);
+        if (item.saving !== 'edited') {
+          item.saving = 'edited';
           queueMicrotask(changed);
         }
       });
@@ -354,7 +449,9 @@ export function resetWorkbooks(): void {
   open = null;
   counter = 0;
   backend = undefined;
-  saving = undefined;
-  error = undefined;
+  listError = undefined;
+  loading = false;
+  deleting.clear();
+  listings.clear();
   changed();
 }

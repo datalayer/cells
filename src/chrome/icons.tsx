@@ -71,6 +71,36 @@ const letters = (text: string, size = 10) => (
   </text>
 );
 
+/**
+ * Digits as strokes, each 3 wide and 6.5 tall. Never as text: a button's
+ * visible text must be in its name, and "123" is not in "General format".
+ */
+const DIGITS: Record<string, string> = {
+  '0': 'M0 1.5a1.5 1.5 0 0 1 3 0v3.5a1.5 1.5 0 0 1-3 0Z',
+  '1': 'M.3 1.3 1.8 0v6.5',
+  '2': 'M0 1.5a1.5 1.5 0 0 1 3 0C3 3 0 4.5 0 6.5h3',
+  '3': 'M0 .4h3L1.4 2.8A1.8 1.8 0 1 1 0 5.8',
+  '.': 'M.2 6.4h.1',
+};
+const digits = (said: string, x: number, advance = 4.4) => (
+  <g
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.3}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {[...said].map((digit, i) => (
+      <path
+        key={i}
+        // A point takes half a digit's room.
+        transform={`translate(${x + i * advance - (said[0] === '.' && i > 0 ? advance / 2 : 0)} 4.75)`}
+        d={DIGITS[digit]}
+      />
+    ))}
+  </g>
+);
+
 export const AlignLeftIcon = glyph('align-left', [
   line(2, 3, 12),
   line(2, 6, 7),
@@ -166,9 +196,9 @@ export const ClearFormattingIcon = glyph(
 );
 export const CurrencyIcon = glyph('currency', letters('$', 12));
 export const PercentIcon = glyph('percent', letters('%', 11));
-export const GeneralFormatIcon = glyph('general', letters('123', 7.5));
-export const MoreDecimalsIcon = glyph('more-decimals', letters('.00', 8));
-export const FewerDecimalsIcon = glyph('fewer-decimals', letters('.0', 9));
+export const GeneralFormatIcon = glyph('general', digits('123', 2));
+export const MoreDecimalsIcon = glyph('more-decimals', digits('.00', 2.6));
+export const FewerDecimalsIcon = glyph('fewer-decimals', digits('.0', 4.8));
 export const MergeIcon = glyph(
   'merge',
   <>

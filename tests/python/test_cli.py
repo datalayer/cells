@@ -165,6 +165,13 @@ def test_the_api_creates_and_refuses(tmp_path: Path):
     made = client.post("/cells", json={"slug": "new", "workbook": Workbook.from_rows([[1]]).to_json()})
     assert made.status_code == 201 and (tmp_path / "new.cells.json").is_file()
     assert client.post("/cells", json={"slug": "../x", "workbook": {}}).status_code == 400
+    # A creation that must not replace: refused, and what is there is kept.
+    again = {"slug": "new", "workbook": Workbook.from_rows([[2]]).to_json()}
+    refused = client.post("/cells", json=again, headers={"If-None-Match": "*"})
+    assert refused.status_code == 409 and "already" in refused.json()["detail"]
+    assert client.get("/cells/new").json()["workbook"] == Workbook.from_rows([[1]]).to_json()
+    other = {**again, "slug": "other"}
+    assert client.post("/cells", json=other, headers={"If-None-Match": "*"}).status_code == 201
     assert client.get("/cells/nope").status_code == 404
     assert client.delete("/cells/new").status_code == 204 and not (tmp_path / "new.cells.json").exists()
 

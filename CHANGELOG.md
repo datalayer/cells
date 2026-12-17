@@ -42,6 +42,12 @@ one version (see `RELEASE.md`).
   `<Toolbar colors={false} functions={false}>` leaves them out.
 - **The formula bar has an Enter and a Cancel button**, on while a cell is
   being edited.
+- **What the backend refused is done again**: a creation or a renaming that
+  failed is retried with the workbook's next change, a deletion that failed
+  puts the workbook back in the list, and each workbook says how it stands on
+  its own. `POST /cells` with `If-None-Match: *` refuses to replace a workbook.
+- The number-format buttons of the toolbar draw their digits: read as text,
+  they were missing from the buttons' names.
 
 ## 1.0.6 — 9 December 2026
 

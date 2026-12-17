@@ -49,7 +49,7 @@ function useContributedWorkbooks(): void {
 /** The shell's workbook list (new, rename, delete) for the sidebar slot. */
 export function WorkbookList(): JSX.Element {
   useContributedWorkbooks();
-  const { workbooks, open, saving } = useWorkbooksState();
+  const { workbooks, open, saving, loading } = useWorkbooksState();
   const confirm = useConfirm();
   // In a backend a deletion is for good: asked first. In the page alone it is a list entry.
   const remove = async (id: string, title: string) => {
@@ -68,7 +68,12 @@ export function WorkbookList(): JSX.Element {
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   return (
     <nav aria-label="Workbooks" data-cells-workbook-list="">
-      <Button leadingVisual={PlusIcon} size="small" onClick={() => startWorkbook()}>
+      <Button
+        leadingVisual={PlusIcon}
+        size="small"
+        disabled={loading}
+        onClick={() => startWorkbook()}
+      >
         New workbook
       </Button>
       {/* A plain list: each row's open, rename and delete are sibling buttons (an ActionList
@@ -131,13 +136,13 @@ export function WorkbookList(): JSX.Element {
 /** The open workbook in a shell's main slot, with its toolbar, formula bar and sheet tabs. */
 export function WorkbookView(): JSX.Element {
   const platform = useReactorPlatform();
-  const { workbooks, open } = useWorkbooksState();
+  const { workbooks, open, loading } = useWorkbooksState();
   const entry = workbooks.find((w) => w.id === open);
   if (entry === undefined)
     return (
       <div data-cells-workbook-view="">
         <p>No workbook is open.</p>
-        <Button leadingVisual={PlusIcon} onClick={() => startWorkbook()}>
+        <Button leadingVisual={PlusIcon} disabled={loading} onClick={() => startWorkbook()}>
           New workbook
         </Button>
       </div>

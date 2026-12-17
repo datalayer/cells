@@ -158,7 +158,7 @@ function WorkbookCards() {
 
 /** The page shown while no workbook is open. */
 export function FrontPage() {
-  const { error } = useWorkbooksState();
+  const { error, loading } = useWorkbooksState();
   return (
     <Box maxWidth={FRONT_PAGE_WIDTH} mx="auto">
       <Hero />
@@ -175,7 +175,12 @@ export function FrontPage() {
           <Heading as="h2" sx={{ fontSize: 4, letterSpacing: '-0.02em', m: 0 }}>
             Workbooks
           </Heading>
-          <Button variant="primary" leadingVisual={PlusIcon} onClick={() => startWorkbook()}>
+          <Button
+            variant="primary"
+            leadingVisual={PlusIcon}
+            disabled={loading}
+            onClick={() => startWorkbook()}
+          >
             New workbook
           </Button>
         </Box>

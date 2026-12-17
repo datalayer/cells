@@ -43,7 +43,11 @@ function applyDefaultTheme(): void {
 /** Where the inference service is, as the server was started: asked first, because the reactor is built once. */
 async function hostConfig(): Promise<CellsHostConfig> {
   try {
-    const response = await fetch('/config', { headers: { Accept: 'application/json' } });
+    const response = await fetch('/config', {
+      headers: { Accept: 'application/json' },
+      // The page waits for this answer: not for one that never comes.
+      signal: AbortSignal.timeout(3000),
+    });
     const body = (await response.json()) as { ai_inference_url?: unknown };
     return typeof body.ai_inference_url === 'string'
       ? { aiInferenceUrl: body.ai_inference_url }

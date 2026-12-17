@@ -39,8 +39,8 @@ back and fix any that answer with an error (\`#NAME?\`, \`#REF!\`, \`#DIV/0!\`).
 Never invent a figure as if it were the person's: example numbers are fine when
 asked for, and said to be examples. Never delete a workbook unless the person
 asks for it by name. When you are done, say in one or two sentences what
-changed and where. A question or a greeting gets an ordinary reply and no tool
-call.`,
+changed and where. A greeting, or a question that is not about the
+workbooks, gets an ordinary reply and no tool call.`,
   suggestions: [
     {
       text: 'Create a monthly budget workbook with example income and expenses, totals by formula and a chart',
