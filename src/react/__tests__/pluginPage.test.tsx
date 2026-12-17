@@ -36,6 +36,13 @@ beforeAll(() => {
       },
     ) as never;
   } as never;
+  // The page's theme follows the system's colour mode, which jsdom has none of.
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as never;
   globalThis.ResizeObserver = class {
     constructor(private readonly cb: ResizeObserverCallback) {}
     observe() {
