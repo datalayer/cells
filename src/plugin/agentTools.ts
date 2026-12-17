@@ -148,6 +148,73 @@ export const CELLS_AGENT_TOOLS: AgentToolBundle = defineAgentTools({
   ],
 });
 
+const WORKBOOK_ID = {
+  type: 'string',
+  description: 'The id of a workbook, as `cells_list_workbooks` gives it.',
+};
+
+/** The ids of the agent commands on the workbooks of a shell, one per tool of {@link CELLS_WORKBOOK_TOOLS}. */
+export const CELLS_WORKBOOK_COMMANDS = {
+  list: 'cells.agent.listWorkbooks',
+  create: 'cells.workbooks.create',
+  open: 'cells.workbooks.open',
+  rename: 'cells.workbooks.rename',
+  remove: 'cells.workbooks.remove',
+} as const;
+
+/**
+ * The workbooks of a shell, as tools: what `CellsPlugin` contributes beside
+ * {@link CELLS_AGENT_TOOLS}, which act on the one that is open.
+ */
+export const CELLS_WORKBOOK_TOOLS: AgentToolBundle = defineAgentTools({
+  id: 'cells-workbooks',
+  version: '0.0.1',
+  name: 'Workbooks',
+  description: 'List, create, open, rename and delete the workbooks of the shell.',
+  plugin: '@datalayer/cells',
+  commands: [
+    {
+      name: 'cells_list_workbooks',
+      command: CELLS_WORKBOOK_COMMANDS.list,
+      description: 'Every workbook, by id and title, and which one is open.',
+    },
+    {
+      name: 'cells_create_workbook',
+      command: CELLS_WORKBOOK_COMMANDS.create,
+      description:
+        'A new workbook, opened on the screen; the answer gives its id. It may start with sample data: read it, and write over it.',
+      parameters: {
+        type: 'object',
+        properties: { title: { type: 'string', description: 'A short name.' } },
+        required: ['title'],
+      },
+    },
+    {
+      name: 'cells_open_workbook',
+      command: CELLS_WORKBOOK_COMMANDS.open,
+      description:
+        'Open a workbook on the screen, by id: the tools on ranges and charts then act on it.',
+      parameters: { type: 'object', properties: { id: WORKBOOK_ID }, required: ['id'] },
+    },
+    {
+      name: 'cells_rename_workbook',
+      command: CELLS_WORKBOOK_COMMANDS.rename,
+      description: 'Rename a workbook. Its id may change: the answer gives it.',
+      parameters: {
+        type: 'object',
+        properties: { id: WORKBOOK_ID, title: { type: 'string', description: 'The new name.' } },
+        required: ['id', 'title'],
+      },
+    },
+    {
+      name: 'cells_delete_workbook',
+      command: CELLS_WORKBOOK_COMMANDS.remove,
+      description: 'Delete a workbook by id. Irreversible; ask first.',
+      parameters: { type: 'object', properties: { id: WORKBOOK_ID }, required: ['id'] },
+    },
+  ],
+});
+
 /** What a host tells {@link cellsAgentToolsPlugin}. */
 export interface CellsAgentToolsOptions {
   /**

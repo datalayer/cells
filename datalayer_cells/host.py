@@ -40,17 +40,25 @@ def create_app(
     with_ui: bool = True,
     cells_dir: str | os.PathLike[str] | None = None,
     opened: Mapping[str, Path] | None = None,
+    ai_inference_url: str | None = None,
 ) -> FastAPI:
     """The API under ``/cells``, ``/config`` for the interface, the UI at ``/``.
 
     A product host, as the decks' is: an application-private extension group,
     so unrelated plugins installed in the same environment do not start here.
+
+    ``ai_inference_url`` is where the interface's agent reaches its model
+    (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
+    answered at ``GET /config``.
     """
     platform = PluginPlatform(extension_group="datalayer.cells.extensions")
     app = create_reactor_host(platform, title="Datalayer Cells", discover=False)
     store = WorkbookStore(cells_dir, opened)
     app.state.cells_store = store
-    config: dict[str, Any] = {"opened": sorted(store.opened)}
+    config: dict[str, Any] = {
+        "opened": sorted(store.opened),
+        "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
+    }
 
     @app.get("/config", tags=["cells"])
     def host_config() -> dict[str, Any]:

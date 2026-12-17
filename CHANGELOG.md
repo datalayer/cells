@@ -11,6 +11,20 @@ one version (see `RELEASE.md`).
 
 ## Unreleased
 
+- **The interface is a Reactor shell**, as the decks' and the documents' are:
+  the workbooks and the plugins manager in the sidebar, where each plugin is
+  switched on and off, and a command palette.
+- **A Cells agent in the interface**: a chat that lists, creates, opens,
+  renames and deletes workbooks, and reads, writes and charts the open one,
+  through the page's own commands. It asks for a Datalayer sign-in (password or
+  API key) and answers through Datalayer AI inference; the rest of the
+  interface needs no account. `DATALAYER_AI_INFERENCE_URL` points it elsewhere.
+- **The shell plugin keeps its workbooks in a backend**: `backendUrl` names the
+  origin serving `/cells`, and a new workbook, a rename, a deletion and the
+  open grid's edits are written there. `starter` is what *New workbook* starts
+  from; the create command's workbook is empty.
+- The grid paints on an opaque surface in every theme: under a translucent one
+  a cell's old value was read behind its new one.
 - **The editor as one component**, `SpreadsheetEditor` from
   `@datalayer/cells/editor`: the grid with its toolbar, formula bar and sheet
   tabs, a status bar (sum, average and count of the selection; zoom from 50%

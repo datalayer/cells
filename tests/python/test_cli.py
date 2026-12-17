@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import ANY
 
 from typer.testing import CliRunner
 
@@ -141,7 +142,7 @@ def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypat
     assert Workbook.load(path).read("A1") == [["Line"]]
     assert captured["refused"].status_code == 422
     assert captured["kept"].status_code == 400 and path.is_file()
-    assert captured["config"] == {"opened": ["opened/budget"]}
+    assert captured["config"] == {"opened": ["opened/budget"], "ai_inference_url": ANY}
     assert captured["options"]["port"] == 8798
 
 

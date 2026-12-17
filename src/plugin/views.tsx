@@ -13,7 +13,7 @@
 
 import { useContributions, useReactorPlatform } from '@datalayer/reactor/react';
 import { PencilIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
-import { Button, IconButton, TextInput } from '@primer/react';
+import { Button, IconButton, TextInput, useConfirm } from '@primer/react';
 import { type JSX, useEffect, useState } from 'react';
 import { FormulaBar } from '../chrome/FormulaBar.js';
 import { SheetTabs } from '../chrome/SheetTabs.js';
@@ -22,7 +22,8 @@ import { CellsProvider } from '../react/hooks.js';
 import { Spreadsheet } from '../react/Spreadsheet.js';
 import { WorkbookCatalog } from './points.js';
 import {
-  createWorkbook,
+  startWorkbook,
+  isOpenedFile,
   openWorkbook,
   registerWorkbooks,
   removeWorkbook,
@@ -48,11 +49,26 @@ function useContributedWorkbooks(): void {
 /** The shell's workbook list (new, rename, delete) for the sidebar slot. */
 export function WorkbookList(): JSX.Element {
   useContributedWorkbooks();
-  const { workbooks, open } = useWorkbooksState();
+  const { workbooks, open, saving } = useWorkbooksState();
+  const confirm = useConfirm();
+  // In a backend a deletion is for good: asked first. In the page alone it is a list entry.
+  const remove = async (id: string, title: string) => {
+    if (
+      saving !== undefined &&
+      !(await confirm({
+        title: `Delete ${title}?`,
+        content: 'The workbook is removed from the store. This cannot be undone.',
+        confirmButtonContent: 'Delete',
+        confirmButtonType: 'danger',
+      }))
+    )
+      return;
+    removeWorkbook(id);
+  };
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   return (
     <nav aria-label="Workbooks" data-cells-workbook-list="">
-      <Button leadingVisual={PlusIcon} size="small" onClick={() => createWorkbook()}>
+      <Button leadingVisual={PlusIcon} size="small" onClick={() => startWorkbook()}>
         New workbook
       </Button>
       {/* A plain list: each row's open, rename and delete are sibling buttons (an ActionList
@@ -81,11 +97,9 @@ export function WorkbookList(): JSX.Element {
                 variant="invisible"
                 size="small"
                 block
+                alignContent="start"
                 aria-current={w.id === open ? 'true' : undefined}
-                style={{
-                  justifyContent: 'flex-start',
-                  fontWeight: w.id === open ? 600 : undefined,
-                }}
+                style={{ fontWeight: w.id === open ? 600 : undefined }}
                 onClick={() => openWorkbook(w.id)}
               >
                 {w.title}
@@ -95,6 +109,7 @@ export function WorkbookList(): JSX.Element {
                 aria-label={`Rename ${w.title}`}
                 size="small"
                 variant="invisible"
+                disabled={isOpenedFile(w.id)}
                 onClick={() => setRenaming({ id: w.id, title: w.title })}
               />
               <IconButton
@@ -102,7 +117,8 @@ export function WorkbookList(): JSX.Element {
                 aria-label={`Delete ${w.title}`}
                 size="small"
                 variant="invisible"
-                onClick={() => removeWorkbook(w.id)}
+                disabled={isOpenedFile(w.id)}
+                onClick={() => void remove(w.id, w.title)}
               />
             </li>
           ),
@@ -121,7 +137,7 @@ export function WorkbookView(): JSX.Element {
     return (
       <div data-cells-workbook-view="">
         <p>No workbook is open.</p>
-        <Button leadingVisual={PlusIcon} onClick={() => createWorkbook()}>
+        <Button leadingVisual={PlusIcon} onClick={() => startWorkbook()}>
           New workbook
         </Button>
       </div>
