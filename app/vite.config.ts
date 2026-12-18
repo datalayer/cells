@@ -7,7 +7,29 @@
 import react from '@vitejs/plugin-react';
 import wasm from 'vite-plugin-wasm';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+/**
+ * JupyterLab and jupyter-react (through the agent's chat) import text the way webpack
+ * reads it: a `?text` query on the JupyterLite service worker, and `.raw.css`
+ * stylesheets as strings. Vite's spelling of both is `?raw`.
+ */
+function textQuery(): Plugin {
+  return {
+    name: 'cells-app-text-query',
+    enforce: 'pre',
+    async resolveId(source, importer) {
+      const raw = source.includes('?text')
+        ? source.replace('?text', '?raw')
+        : source.endsWith('.raw.css')
+          ? `${source}?raw`
+          : undefined;
+      if (raw === undefined) return null;
+      const resolved = await this.resolve(raw, importer, { skipSelf: true });
+      return resolved?.id ?? null;
+    },
+  };
+}
 
 /**
  * The interface `datalayer cells serve` serves at `/`: built on the package's
@@ -17,11 +39,20 @@ import { defineConfig } from 'vite';
  */
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [react(), wasm()],
-  define: { global: 'globalThis', 'process.env': {} },
+  plugins: [react(), wasm(), textQuery()],
+  optimizeDeps: { exclude: ['loro-crdt', '@datalayer/lexical-loro'] },
+  define: { global: 'globalThis', __webpack_public_path__: '""', 'process.env': {} },
   worker: { format: 'es' },
+  assetsInclude: ['**/*.whl'],
   resolve: {
+    dedupe: ['react', 'react-dom', 'styled-components', '@primer/react'],
     alias: [
+      // JupyterLab's stylesheets import each other with webpack's `~` prefix.
+      { find: /^~(.*)$/, replacement: '$1' },
+      {
+        find: /^@datalayer\/cells\/plugin$/,
+        replacement: fileURLToPath(new URL('../src/plugin/index.ts', import.meta.url)),
+      },
       {
         find: /^@datalayer\/cells$/,
         replacement: fileURLToPath(new URL('../src/index.ts', import.meta.url)),
@@ -42,5 +73,10 @@ export default defineConfig({
     host: '127.0.0.1',
     proxy: { '/cells': 'http://127.0.0.1:8798', '/config': 'http://127.0.0.1:8798' },
   },
-  build: { outDir: 'dist', emptyOutDir: true, target: 'esnext' },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    target: 'esnext',
+    commonjsOptions: { transformMixedEsModules: true },
+  },
 });

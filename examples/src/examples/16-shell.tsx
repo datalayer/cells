@@ -81,6 +81,8 @@ export default function Shell() {
   const view = useSyncExternalStore(subscribeViewChoice, getViewChoice);
   return (
     <>
+      {/* Once, at the root: the *New workbook* dialog. */}
+      <ReactorSlot slot="root" />
       <p>
         A Reactor shell: the selector below comes from <code>@datalayer/reactor-shell</code>, and
         its <em>Spreadsheets</em> view from <code>CellsPlugin</code>. Choose it to list the

@@ -18,24 +18,60 @@
  * @module plugin
  */
 
-import { definePlugin, type PlatformInput } from '@datalayer/reactor';
+import {
+  AgentTools,
+  ArtifactOpeners,
+  configurePlugin,
+  contribution,
+  definePlugin,
+  type ArtifactOpener,
+  type PlatformInput,
+} from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import type { JSX } from 'react';
 import { CellsCorePlugin, cellsBuiltins } from '../core/reactor.js';
-import { CellsAgentToolsPlugin } from './agentTools.js';
+import type { CellsWorkbook } from '../core/format.js';
+import {
+  CELLS_WORKBOOK_COMMANDS,
+  CELLS_WORKBOOK_TOOLS,
+  cellsAgentToolsPlugin,
+} from './agentTools.js';
 import { ShellView, WorkbookCatalog } from './points.js';
 import {
+  beginNewWorkbook,
   closeWorkbook,
+  configureWorkbookExamples,
+  configureWorkbooksBackend,
   createWorkbook,
   getWorkbooksState,
+  loadWorkbooks,
+  openSpaceWorkbook,
   openWorkbook,
+  openWorkbookModel,
   removeWorkbook,
   renameWorkbook,
+  startWorkbook,
+  type WorkbookExample,
 } from './store.js';
-import { WorkbookList, WorkbookView } from './views.js';
+import { NewWorkbookDialog, WorkbookList, WorkbookView } from './views.js';
 
 /** The name of the Reactor shell plugin `CellsPlugin`. */
 export const CELLS_PLUGIN_NAME = '@datalayer/cells';
+
+/**
+ * What `CellsPlugin` opens of the reader's spaces: their spreadsheets, as
+ * workbooks of the list, their edits saved back to the space. Contributed to
+ * the reactor's `ArtifactOpeners` point, which the spaces plugin hands an
+ * artifact to.
+ */
+export const CELLS_ARTIFACT_OPENER: ArtifactOpener = {
+  types: ['spreadsheet'],
+  label: 'Open in Cells',
+  octicon: 'table',
+  open: async (request) => {
+    await openSpaceWorkbook(request);
+  },
+};
 
 /** The shell commands of `CellsPlugin`: list, create, open, rename and delete workbooks. */
 export const CELLS_COMMANDS = {
@@ -56,6 +92,14 @@ export interface CellsPluginConfig {
   /** Whether to contribute a "Spreadsheets" view to the shell's selector, and where. */
   shellView: boolean;
   shellViewOrder: number;
+  /** The origin serving `/cells` (`datalayer cells serve`), where the workbooks are kept; the page alone without it. */
+  backendUrl?: string;
+  /** What *New workbook* starts from, with a backend; an empty sheet without it. The create command's is empty unless it names an example. */
+  starter?: CellsWorkbook;
+  /** The examples *New workbook* offers beside the starter, such as `CELLS_EXAMPLE_WORKBOOKS`; none by default. */
+  examples: readonly WorkbookExample[];
+  /** Where the *New workbook* dialog mounts: a slot the host renders once, at the root. */
+  dialogSlot: string;
 }
 
 const text = (v: unknown, what: string): string => {
@@ -76,11 +120,29 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
     slot: 'main',
     shellView: true,
     shellViewOrder: 45,
+    backendUrl: undefined,
+    starter: undefined,
+    examples: [],
+    dialogSlot: 'root',
   },
   dependencies: [CellsCorePlugin],
   contributionPoints: [WorkbookCatalog],
+  contributes: [
+    contribution(AgentTools, CELLS_WORKBOOK_TOOLS, { id: 'cells-workbooks' }),
+    contribution(ArtifactOpeners, CELLS_ARTIFACT_OPENER, { id: 'cells' }),
+  ],
   register: ({ registerCommand }) => {
     const undo = [
+      registerCommand({
+        id: CELLS_WORKBOOK_COMMANDS.list,
+        name: 'Which workbooks there are',
+        description: 'Every workbook, and the one open, which stays open',
+        category: 'Spreadsheets',
+        execute: () => ({
+          workbooks: getWorkbooksState().workbooks,
+          open: getWorkbooksState().open,
+        }),
+      }),
       registerCommand({
         id: CELLS_COMMANDS.list,
         name: 'Show the workbooks',
@@ -91,12 +153,31 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
           return { ok: true, workbooks: getWorkbooksState().workbooks };
         },
       }),
-      registerCommand<{ title?: string } | undefined, { ok: true; id: string }>({
+      registerCommand<
+        { title?: string; example?: string } | undefined,
+        { ok: true; id: string } | { ok: true; dialog: true }
+      >({
         id: CELLS_COMMANDS.create,
         name: 'New workbook',
-        description: 'An empty workbook, opened',
+        description:
+          'Choose a name and what to start from; with an argument, an empty workbook, or a copy of the example named, opened',
         category: 'Spreadsheets',
-        execute: (argument) => ({ ok: true as const, id: createWorkbook(argument?.title) }),
+        execute: (argument) => {
+          // From the palette: the dialog asks for the name and what to start from.
+          if (argument === undefined) {
+            beginNewWorkbook();
+            return { ok: true as const, dialog: true as const };
+          }
+          const title =
+            argument.title === undefined ? undefined : text(argument.title, 'The title');
+          return {
+            ok: true as const,
+            id:
+              argument.example === undefined
+                ? createWorkbook(title)
+                : startWorkbook({ title, example: text(argument.example, 'The example') }),
+          };
+        },
       }),
       registerCommand<{ id: string } | undefined, { ok: true }>({
         id: CELLS_COMMANDS.open,
@@ -108,15 +189,15 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
           return { ok: true as const };
         },
       }),
-      registerCommand<{ id: string; title: string } | undefined, { ok: true }>({
+      registerCommand<{ id: string; title: string } | undefined, { ok: true; id: string }>({
         id: CELLS_COMMANDS.rename,
         name: 'Rename a workbook',
         description: 'A new title for a workbook, by id',
         category: 'Spreadsheets',
-        execute: (argument) => {
-          renameWorkbook(text(argument?.id, 'The id'), text(argument?.title, 'The title'));
-          return { ok: true as const };
-        },
+        execute: (argument) => ({
+          ok: true as const,
+          id: renameWorkbook(text(argument?.id, 'The id'), text(argument?.title, 'The title')),
+        }),
       }),
       registerCommand<{ id: string } | undefined, { ok: true }>({
         id: CELLS_COMMANDS.remove,
@@ -138,6 +219,11 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
         { id: 'spreadsheets', title: 'Spreadsheets', order: config.shellViewOrder },
         { id: 'spreadsheets-view' },
       );
+    configureWorkbookExamples(config.examples);
+    if (config.backendUrl !== undefined) {
+      configureWorkbooksBackend({ url: config.backendUrl, starter: config.starter });
+      void loadWorkbooks();
+    }
     return {
       components: [
         {
@@ -151,6 +237,11 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
           slot: config.slot,
           Component: WorkbookView as () => JSX.Element,
         },
+        {
+          id: 'cells-new-workbook-dialog',
+          slot: config.dialogSlot,
+          Component: NewWorkbookDialog as () => JSX.Element | null,
+        },
       ],
     };
   },
@@ -158,15 +249,21 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
 
 /**
  * What a shell installs for spreadsheets: the Cells core, the built-ins, the
- * shell plugin, and the agent tools on the focused grid (the `cells` bundle
- * of the reactor's `AgentTools` point, see `agentTools.ts`).
+ * shell plugin, and the agent tools on the open workbook's grid (the `cells`
+ * bundle of the reactor's `AgentTools` point, see `agentTools.ts`).
  */
-export function cellsShellPlugins(): PlatformInput[] {
-  return [CellsCorePlugin, ...cellsBuiltins(), CellsPlugin, CellsAgentToolsPlugin];
+export function cellsShellPlugins(config: Partial<CellsPluginConfig> = {}): PlatformInput[] {
+  return [
+    CellsCorePlugin,
+    ...cellsBuiltins(),
+    configurePlugin(CellsPlugin, config),
+    cellsAgentToolsPlugin({ model: openWorkbookModel }),
+  ];
 }
 
 export * from './agentTools.js';
+export { CELLS_EXAMPLE_WORKBOOKS } from './examples.js';
 export { ShellView, WorkbookCatalog } from './points.js';
 export * from './store.js';
-export { WorkbookList, WorkbookView } from './views.js';
+export { NewWorkbookDialog, WorkbookList, WorkbookView } from './views.js';
 export default CellsPlugin;

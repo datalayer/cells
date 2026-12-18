@@ -129,8 +129,11 @@ def serve(
     """Serve the workbooks API and the Cells interface, optionally opening one workbook.
 
     A workbook file opened here stays where it is: the interface saves into it.
+    The agent beside the workbooks gets a code sandbox: a Jupyter kernel on
+    this machine, working in the folder the command runs in.
     """
     from reactor.host import run_reactor_host
+    from reactor.sandbox import serving_sandbox
 
     from .host import create_app, ui_directory
 
@@ -155,16 +158,18 @@ def serve(
         if stored is None:
             opened[identifier] = path
 
-    application = create_app(with_ui=ui, cells_dir=cells_dir, opened=opened)
     url = f"http://{host}:{port}/" + (f"cells/{identifier}" if identifier else "")
-    typer.secho(f"Datalayer Cells on {url}", fg=typer.colors.GREEN, err=True)
-    if open_browser and ui:
-        # Best effort: a headless machine simply has no browser to open.
-        try:
-            webbrowser.open(url)
-        except Exception:  # noqa: BLE001
-            pass
-    run_reactor_host(application, host=host, port=port, reload=reload)
+    # Before the host listens: a sandbox that cannot start ends the command.
+    with serving_sandbox(host) as sandbox:
+        application = create_app(with_ui=ui, cells_dir=cells_dir, opened=opened, sandbox=sandbox)
+        typer.secho(f"Datalayer Cells on {url}", fg=typer.colors.GREEN, err=True)
+        if open_browser and ui:
+            # Best effort: a headless machine simply has no browser to open.
+            try:
+                webbrowser.open(url)
+            except Exception:  # noqa: BLE001
+                pass
+        run_reactor_host(application, host=host, port=port, reload=reload)
 
 
 @app.command("ls")

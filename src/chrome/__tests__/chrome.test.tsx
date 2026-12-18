@@ -113,7 +113,8 @@ describe('the toolbar', () => {
       'charts',
     ]);
     // Every button is named: an icon alone says nothing to a screen reader.
-    for (const button of bar.querySelectorAll('button')) expect(nameOf(button) || button.textContent).not.toBe('');
+    for (const button of bar.querySelectorAll('button'))
+      expect(nameOf(button) || button.textContent).not.toBe('');
     const bold = bar.querySelector('[data-command="cells.bold"]') as HTMLButtonElement;
     expect(nameOf(bold)).toMatch(/^Bold \(/);
     expect(bold.getAttribute('aria-pressed')).toBe('false');

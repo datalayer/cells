@@ -9,8 +9,50 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
-## Unreleased
+## 1.0.7 — 18 December 2026
 
+- **Scrollbars are the page's scrollbar plugin's alone** (`ScrollbarPlugin`, in
+  `cells serve`): the grid no longer carries primer-addons' scrollbar styles
+  itself, so switching the plugin off gives the browser's scrollbars back. The
+  grid still hands its theme's colours to a host that styles scrollbars
+  (`--dla-scrollbar-*`); a host that embeds `<Spreadsheet>` styles them itself.
+- **New workbook starts from an example**: every *New workbook* button, and
+  the palette's, opens a dialog asking for a name and what to start from: the
+  starter (an empty sheet when the host gave none), or a copy of an example
+  (a monthly budget, a sales pipeline with a chart, a project tracker), which
+  stays as it is. `CellsPlugin` takes them as `examples`
+  (`CELLS_EXAMPLE_WORKBOOKS`) and mounts the dialog in its `dialogSlot`
+  (`root`); the create command and the agent's `cells_create_workbook` take an
+  optional `example` id, an unknown one refused, and stay empty without it.
+
+- **The agent's chat chooses how it is shown**, from its header, signed in or
+  not: full-height, floating, draggable, assistant, or docked as a sidebar
+  panel beside the grid, which makes room for it. Needs
+  `@datalayer/agent-runtimes` 1.13.58.
+- **`cells serve` gives its agent a code sandbox**: a Jupyter kernel in the
+  folder it serves from, so the agent can read local files and compute
+  (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
+- **Your Datalayer spaces in the interface**: signed in, the page lists them as
+  a tree or a list, and opens a spreadsheet of a space in the grid, saved back
+  to its space. Needs `@datalayer/reactor` 1.5.5.
+- **A discreet scrollbar in the interface**: primer-addons' own, on everything
+  that scrolls; the plugins manager switches it off. Needs
+  `@datalayer/primer-addons` 1.0.63.
+- **Needs Python 3.11**: the code sandbox does.
+- **The interface is a Reactor shell**, as the decks' and the documents' are:
+  the workbooks and the plugins manager in the sidebar, where each plugin is
+  switched on and off, and a command palette.
+- **A Cells agent in the interface**: a chat that lists, creates, opens,
+  renames and deletes workbooks, and reads, writes and charts the open one,
+  through the page's own commands. It asks for a Datalayer sign-in (password or
+  API key) and answers through Datalayer AI inference; the rest of the
+  interface needs no account. `DATALAYER_AI_INFERENCE_URL` points it elsewhere.
+- **The shell plugin keeps its workbooks in a backend**: `backendUrl` names the
+  origin serving `/cells`, and a new workbook, a rename, a deletion and the
+  open grid's edits are written there. `starter` is what *New workbook* starts
+  from; the create command's workbook is empty.
+- The grid paints on an opaque surface in every theme: under a translucent one
+  a cell's old value was read behind its new one.
 - **The editor as one component**, `SpreadsheetEditor` from
   `@datalayer/cells/editor`: the grid with its toolbar, formula bar and sheet
   tabs, a status bar (sum, average and count of the selection; zoom from 50%
@@ -28,6 +70,12 @@ one version (see `RELEASE.md`).
   `<Toolbar colors={false} functions={false}>` leaves them out.
 - **The formula bar has an Enter and a Cancel button**, on while a cell is
   being edited.
+- **What the backend refused is done again**: a creation or a renaming that
+  failed is retried with the workbook's next change, a deletion that failed
+  puts the workbook back in the list, and each workbook says how it stands on
+  its own. `POST /cells` with `If-None-Match: *` refuses to replace a workbook.
+- The number-format buttons of the toolbar draw their digits: read as text,
+  they were missing from the buttons' names.
 
 ## 1.0.6 — 9 December 2026
 
