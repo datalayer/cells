@@ -9,8 +9,14 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
-## 1.0.7 — 17 December 2026
+## 1.0.7 — 18 December 2026
 
+- **`cells serve` gives its agent a code sandbox**: a Jupyter kernel in the
+  folder it serves from, so the agent can read local files and compute
+  (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
+- **Your Datalayer spaces in the interface**: signed in, the page lists them as
+  a tree or a list, and opens a spreadsheet of a space in the grid, saved back
+  to its space. Needs `@datalayer/reactor` 1.5.5.
 - **The interface is a Reactor shell**, as the decks' and the documents' are:
   the workbooks and the plugins manager in the sidebar, where each plugin is
   switched on and off, and a command palette.
