@@ -17,6 +17,10 @@ one version (see `RELEASE.md`).
 - **Your Datalayer spaces in the interface**: signed in, the page lists them as
   a tree or a list, and opens a spreadsheet of a space in the grid, saved back
   to its space. Needs `@datalayer/reactor` 1.5.5.
+- **A discreet scrollbar in the interface**: primer-addons' own, on everything
+  that scrolls; the plugins manager switches it off. Needs
+  `@datalayer/primer-addons` 1.0.63.
+- **Needs Python 3.11**: the code sandbox does.
 - **The interface is a Reactor shell**, as the decks' and the documents' are:
   the workbooks and the plugins manager in the sidebar, where each plugin is
   switched on and off, and a command palette.

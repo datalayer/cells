@@ -37,7 +37,11 @@ import {
   useWorkbooksState,
 } from '@datalayer/cells/plugin';
 import { Box } from '@datalayer/primer-addons';
-import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
+import {
+  AppearancePlugin,
+  ScrollbarPlugin,
+  ThemePlugin,
+} from '@datalayer/primer-addons/lib/reactor';
 import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
@@ -89,6 +93,9 @@ const createReactor = (config: CellsHostConfig) =>
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
+    // primer-addons' discreet scrollbar on everything that scrolls; the
+    // plugins manager switches it off for the browser's own.
+    ScrollbarPlugin,
     AppearancePlugin,
   ]);
 

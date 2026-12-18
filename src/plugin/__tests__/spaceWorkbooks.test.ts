@@ -30,7 +30,10 @@ import {
   workbookModel,
 } from '../index.js';
 
-const BUDGET = fromRows([['Month', 'Revenue'], ['Jan', 10]]);
+const BUDGET = fromRows([
+  ['Month', 'Revenue'],
+  ['Jan', 10],
+]);
 
 const request = (
   write?: (content: unknown) => Promise<void>,
@@ -69,7 +72,13 @@ describe('openSpaceWorkbook', () => {
     expect(await openSpaceWorkbook(request(async () => undefined))).toBe('space/01jsheet');
     expect(getWorkbooksState()).toMatchObject({
       open: 'space/01jsheet',
-      workbooks: [{ id: 'space/01jsheet', title: 'Budget 2027', space: { name: 'Product team', saves: true } }],
+      workbooks: [
+        {
+          id: 'space/01jsheet',
+          title: 'Budget 2027',
+          space: { name: 'Product team', saves: true },
+        },
+      ],
     });
   });
 
@@ -118,7 +127,12 @@ describe('openSpaceWorkbook', () => {
 describe('the cells plugin as an opener', () => {
   it('opens spreadsheet artifacts and nothing else', async () => {
     expect(resolveArtifactOpener(artifactOpeners(shell), { type: 'notebook' }).ok).toBe(false);
-    await expect(openArtifact(shell, request(async () => undefined))).resolves.toEqual({
+    await expect(
+      openArtifact(
+        shell,
+        request(async () => undefined),
+      ),
+    ).resolves.toEqual({
       plugin: '@datalayer/cells',
       opener: 'cells',
     });

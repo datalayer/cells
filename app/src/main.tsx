@@ -55,9 +55,7 @@ async function hostConfig(): Promise<CellsHostConfig> {
     return {};
   }
   return {
-    ...(typeof body.ai_inference_url === 'string'
-      ? { aiInferenceUrl: body.ai_inference_url }
-      : {}),
+    ...(typeof body.ai_inference_url === 'string' ? { aiInferenceUrl: body.ai_inference_url } : {}),
     // The agent's code sandbox, which `cells serve` runs: a description this
     // page cannot read fails here, said, rather than leaving the agent without it.
     sandbox: readPageAgentSandbox(body.sandbox),

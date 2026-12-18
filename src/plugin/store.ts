@@ -136,7 +136,9 @@ function changed(): void {
   const shown = open === null ? undefined : items.get(open);
   state = {
     workbooks: [...items.values()].map(({ id, title, space }) =>
-      space ? { id, title, space: { name: space.name, saves: space.write !== undefined } } : { id, title },
+      space
+        ? { id, title, space: { name: space.name, saves: space.write !== undefined } }
+        : { id, title },
     ),
     open,
     // A workbook of a space is written too: to its space.
@@ -435,7 +437,10 @@ export function removeWorkbook(id: string): void {
 export const SPACE_COLLECTION = 'space';
 
 /** Write a workbook back to its space, after the writes before it; what failed is said in the state. */
-const saveToSpace = (item: Item, writeBack: (workbook: CellsWorkbook) => Promise<void>): Promise<void> => {
+const saveToSpace = (
+  item: Item,
+  writeBack: (workbook: CellsWorkbook) => Promise<void>,
+): Promise<void> => {
   clearTimeout(item.timer);
   item.timer = undefined;
   item.written = (item.written ?? Promise.resolve())
