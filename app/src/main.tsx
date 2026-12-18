@@ -21,6 +21,7 @@ import { createRoot } from 'react-dom/client';
 import './app.css';
 import App, { type CellsHostConfig } from './App';
 import { PrintPage } from './PrintPage';
+import { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 
 /** What an extension installed beside the server may borrow: one React for the page, whose hooks work. */
 setReactorSharedModules({
@@ -42,19 +43,25 @@ function applyDefaultTheme(): void {
 
 /** Where the inference service is, as the server was started: asked first, because the reactor is built once. */
 async function hostConfig(): Promise<CellsHostConfig> {
+  let body: { ai_inference_url?: unknown; sandbox?: unknown };
   try {
     const response = await fetch('/config', {
       headers: { Accept: 'application/json' },
       // The page waits for this answer: not for one that never comes.
       signal: AbortSignal.timeout(3000),
     });
-    const body = (await response.json()) as { ai_inference_url?: unknown };
-    return typeof body.ai_inference_url === 'string'
-      ? { aiInferenceUrl: body.ai_inference_url }
-      : {};
+    body = (await response.json()) as typeof body;
   } catch {
     return {};
   }
+  return {
+    ...(typeof body.ai_inference_url === 'string'
+      ? { aiInferenceUrl: body.ai_inference_url }
+      : {}),
+    // The agent's code sandbox, which `cells serve` runs: a description this
+    // page cannot read fails here, said, rather than leaving the agent without it.
+    sandbox: readPageAgentSandbox(body.sandbox),
+  };
 }
 
 const root = createRoot(document.getElementById('root')!);

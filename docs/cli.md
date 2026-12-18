@@ -55,6 +55,19 @@ A workbook file opened by `serve` stays where it is, under the id
 
 ## The interface, the print view
 
+`cells serve` also gives its agent a code sandbox: a Jupyter kernel on your
+machine, started before the server listens and stopped with it, whose working
+directory is the folder you ran the command in. The agent's spec declares it
+(`sandboxVariant: 'jupyter-server'`) and the server says where it is in
+`GET /config`; the agent then has the `execute_code` tool, so it reads the
+files of that folder (notes, CSV, a draft) and computes there what it puts in
+a workbook. The kernel runs code as you, so the sandbox is served on a loopback
+interface only (`--host 127.0.0.1`, the default; another interface is refused)
+and answers this server's own page only. It needs `jupyter_server`,
+`ipykernel` and `code_sandboxes`, which the package brings
+(`datalayer_reactor[sandbox]`); when they are missing, `serve` stops and says
+what to install.
+
 `serve`, `pdf` and `collage` need the interface built: `make build-app` in
 the checkout writes it to `app/dist`. Without it `serve` serves the API alone
 (`/cells`, `/cells/<id>`, `/config`), and `pdf` and `collage` say so.

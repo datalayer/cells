@@ -18,6 +18,37 @@ from datalayer_cells.cli import app, plugin
 runner = CliRunner()
 
 
+class _Kernel:
+    """A stand-in for the Jupyter kernel `serve` starts: nothing runs."""
+
+    stopped = 0
+
+    def start(self) -> None: ...
+
+    def stop(self) -> None:
+        _Kernel.stopped += 1
+
+    def run_code(self, code: str, timeout: float) -> object:
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            execution_ok=True, execution_error=None, code_error=None, interrupted=False,
+            success=True, stdout="", stderr="", results=[],
+        )
+
+
+def no_kernel(monkeypatch) -> None:
+    """``serve`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
+    import reactor.sandbox as sandbox
+
+    real = sandbox.start_local_sandbox
+    monkeypatch.setattr(
+        sandbox,
+        "start_local_sandbox",
+        lambda root, *, host, factory=None: real(root, host=host, factory=lambda _root: _Kernel()),
+    )
+
+
 def book(tmp_path: Path) -> Path:
     path = tmp_path / "budget.cells.json"
     Workbook.from_rows([["Item", "Cost"], ["Rent", 900], ["Food", 300]], name="Budget").save(path)
@@ -133,6 +164,8 @@ def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypat
         captured["config"] = client.get("/config").json()
         captured["options"] = options
 
+    no_kernel(monkeypatch)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("reactor.host.run_reactor_host", run)
     result = runner.invoke(app, ["serve", str(path), "--no-ui", "--no-open", "--cells-dir", str(tmp_path / "store")])
     assert result.exit_code == 0, result.output
@@ -142,12 +175,18 @@ def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypat
     assert Workbook.load(path).read("A1") == [["Line"]]
     assert captured["refused"].status_code == 422
     assert captured["kept"].status_code == 400 and path.is_file()
-    assert captured["config"] == {"opened": ["opened/budget"], "ai_inference_url": ANY}
+    assert captured["config"] == {
+        "opened": ["opened/budget"],
+        "ai_inference_url": ANY,
+        # The agent's code sandbox, in the folder `serve` ran in.
+        "sandbox": {"url": "/sandbox", "variant": "jupyter-server", "root": str(tmp_path.resolve()), "tools": ["execute_code"]},
+    }
     assert captured["options"]["port"] == 8798
 
 
 def test_serve_without_a_built_interface_serves_the_api(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("datalayer_cells.host.ui_directory", lambda: None)
+    no_kernel(monkeypatch)
     monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
     opened: list = []
     monkeypatch.setattr("webbrowser.open", opened.append)

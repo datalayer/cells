@@ -21,7 +21,10 @@
  * that workbook, and opening one puts its address in the bar.
  */
 
-import { PageAgentPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+import {
+  PageAgentPlugin,
+  type PageAgentSandbox,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import type { CellsWorkbook } from '@datalayer/cells';
 import { CellsChartsPlugin } from '@datalayer/cells/charts';
 import {
@@ -50,6 +53,8 @@ const CELLS_ROUTE = '/cells';
 export interface CellsHostConfig {
   /** The inference service the agent reaches the model at; core's own when unsaid. */
   readonly aiInferenceUrl?: string;
+  /** The code sandbox `cells serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  readonly sandbox?: PageAgentSandbox;
 }
 
 /**
@@ -68,7 +73,11 @@ const createReactor = (config: CellsHostConfig) =>
       listOrder: 0,
     }),
     CellsChartsPlugin,
-    configurePlugin(PageAgentPlugin, { agent: CELLS_AGENT, inferenceUrl: config.aiInferenceUrl }),
+    configurePlugin(PageAgentPlugin, {
+      agent: CELLS_AGENT,
+      inferenceUrl: config.aiInferenceUrl,
+      sandbox: config.sandbox,
+    }),
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
