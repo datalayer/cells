@@ -38,7 +38,9 @@ import {
 } from './agentTools.js';
 import { ShellView, WorkbookCatalog } from './points.js';
 import {
+  beginNewWorkbook,
   closeWorkbook,
+  configureWorkbookExamples,
   configureWorkbooksBackend,
   createWorkbook,
   getWorkbooksState,
@@ -48,8 +50,10 @@ import {
   openWorkbookModel,
   removeWorkbook,
   renameWorkbook,
+  startWorkbook,
+  type WorkbookExample,
 } from './store.js';
-import { WorkbookList, WorkbookView } from './views.js';
+import { NewWorkbookDialog, WorkbookList, WorkbookView } from './views.js';
 
 /** The name of the Reactor shell plugin `CellsPlugin`. */
 export const CELLS_PLUGIN_NAME = '@datalayer/cells';
@@ -90,8 +94,12 @@ export interface CellsPluginConfig {
   shellViewOrder: number;
   /** The origin serving `/cells` (`datalayer cells serve`), where the workbooks are kept; the page alone without it. */
   backendUrl?: string;
-  /** What *New workbook* starts from, with a backend; an empty sheet without it. The create command's is always empty. */
+  /** What *New workbook* starts from, with a backend; an empty sheet without it. The create command's is empty unless it names an example. */
   starter?: CellsWorkbook;
+  /** The examples *New workbook* offers beside the starter, such as `CELLS_EXAMPLE_WORKBOOKS`; none by default. */
+  examples: readonly WorkbookExample[];
+  /** Where the *New workbook* dialog mounts: a slot the host renders once, at the root. */
+  dialogSlot: string;
 }
 
 const text = (v: unknown, what: string): string => {
@@ -114,6 +122,8 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
     shellViewOrder: 45,
     backendUrl: undefined,
     starter: undefined,
+    examples: [],
+    dialogSlot: 'root',
   },
   dependencies: [CellsCorePlugin],
   contributionPoints: [WorkbookCatalog],
@@ -143,12 +153,31 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
           return { ok: true, workbooks: getWorkbooksState().workbooks };
         },
       }),
-      registerCommand<{ title?: string } | undefined, { ok: true; id: string }>({
+      registerCommand<
+        { title?: string; example?: string } | undefined,
+        { ok: true; id: string } | { ok: true; dialog: true }
+      >({
         id: CELLS_COMMANDS.create,
         name: 'New workbook',
-        description: 'An empty workbook, opened',
+        description:
+          'Choose a name and what to start from; with an argument, an empty workbook, or a copy of the example named, opened',
         category: 'Spreadsheets',
-        execute: (argument) => ({ ok: true as const, id: createWorkbook(argument?.title) }),
+        execute: (argument) => {
+          // From the palette: the dialog asks for the name and what to start from.
+          if (argument === undefined) {
+            beginNewWorkbook();
+            return { ok: true as const, dialog: true as const };
+          }
+          const title =
+            argument.title === undefined ? undefined : text(argument.title, 'The title');
+          return {
+            ok: true as const,
+            id:
+              argument.example === undefined
+                ? createWorkbook(title)
+                : startWorkbook({ title, example: text(argument.example, 'The example') }),
+          };
+        },
       }),
       registerCommand<{ id: string } | undefined, { ok: true }>({
         id: CELLS_COMMANDS.open,
@@ -190,6 +219,7 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
         { id: 'spreadsheets', title: 'Spreadsheets', order: config.shellViewOrder },
         { id: 'spreadsheets-view' },
       );
+    configureWorkbookExamples(config.examples);
     if (config.backendUrl !== undefined) {
       configureWorkbooksBackend({ url: config.backendUrl, starter: config.starter });
       void loadWorkbooks();
@@ -206,6 +236,11 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
           id: 'cells-workbook-view',
           slot: config.slot,
           Component: WorkbookView as () => JSX.Element,
+        },
+        {
+          id: 'cells-new-workbook-dialog',
+          slot: config.dialogSlot,
+          Component: NewWorkbookDialog as () => JSX.Element | null,
         },
       ],
     };
@@ -227,7 +262,8 @@ export function cellsShellPlugins(config: Partial<CellsPluginConfig> = {}): Plat
 }
 
 export * from './agentTools.js';
+export { CELLS_EXAMPLE_WORKBOOKS } from './examples.js';
 export { ShellView, WorkbookCatalog } from './points.js';
 export * from './store.js';
-export { WorkbookList, WorkbookView } from './views.js';
+export { NewWorkbookDialog, WorkbookList, WorkbookView } from './views.js';
 export default CellsPlugin;

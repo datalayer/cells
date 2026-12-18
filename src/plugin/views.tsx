@@ -6,15 +6,27 @@
 
 /**
  * What the plugin draws in a shell: the list of workbooks (with New, rename
- * and delete) and the open workbook, a grid with its chrome.
+ * and delete), the open workbook, a grid with its chrome, and the *New
+ * workbook* dialog, where a name and what to start from are chosen.
  *
  * @module plugin/views
  */
 
+import { Box } from '@datalayer/primer-addons';
 import { useContributions, useReactorPlatform } from '@datalayer/reactor/react';
 import { PencilIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
-import { Button, IconButton, TextInput, useConfirm } from '@primer/react';
-import { type JSX, useEffect, useState } from 'react';
+import {
+  Button,
+  Dialog,
+  Flash,
+  FormControl,
+  IconButton,
+  Radio,
+  RadioGroup,
+  TextInput,
+  useConfirm,
+} from '@primer/react';
+import { type FormEvent, type JSX, useEffect, useState } from 'react';
 import { FormulaBar } from '../chrome/FormulaBar.js';
 import { SheetTabs } from '../chrome/SheetTabs.js';
 import { Toolbar } from '../chrome/Toolbar.js';
@@ -22,12 +34,16 @@ import { CellsProvider } from '../react/hooks.js';
 import { Spreadsheet } from '../react/Spreadsheet.js';
 import { WorkbookCatalog } from './points.js';
 import {
-  startWorkbook,
+  beginNewWorkbook,
+  cancelNewWorkbook,
+  getWorkbookExamples,
+  hasWorkbookStarter,
   isOpenedFile,
   openWorkbook,
   registerWorkbooks,
   removeWorkbook,
   renameWorkbook,
+  startWorkbook,
   useWorkbooksState,
   type WorkbookEntry,
   workbookModel,
@@ -71,12 +87,7 @@ export function WorkbookList(): JSX.Element {
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   return (
     <nav aria-label="Workbooks" data-cells-workbook-list="">
-      <Button
-        leadingVisual={PlusIcon}
-        size="small"
-        disabled={loading}
-        onClick={() => startWorkbook()}
-      >
+      <Button leadingVisual={PlusIcon} size="small" disabled={loading} onClick={beginNewWorkbook}>
         New workbook
       </Button>
       {/* A plain list: each row's open, rename and delete are sibling buttons (an ActionList
@@ -155,7 +166,7 @@ export function WorkbookView(): JSX.Element {
     return (
       <div data-cells-workbook-view="">
         <p>No workbook is open.</p>
-        <Button leadingVisual={PlusIcon} disabled={loading} onClick={() => startWorkbook()}>
+        <Button leadingVisual={PlusIcon} disabled={loading} onClick={beginNewWorkbook}>
           New workbook
         </Button>
       </div>
@@ -175,5 +186,94 @@ export function WorkbookView(): JSX.Element {
         <SheetTabs />
       </CellsProvider>
     </div>
+  );
+}
+
+/** The "Start from" value of the starter (or the empty sheet); an example's is its id. */
+const STARTER = '';
+
+/**
+ * The *New workbook* dialog, for the host's root slot: a name, and what to
+ * start from: the host's starter (an empty sheet when it gave none) or a copy
+ * of one of the examples. Shown while the state says `creating`, which is how
+ * the buttons and the palette's *New workbook* open it.
+ */
+export function NewWorkbookDialog(): JSX.Element | null {
+  const { creating, loading } = useWorkbooksState();
+  const [title, setTitle] = useState('');
+  const [startFrom, setStartFrom] = useState(STARTER);
+  const [error, setError] = useState<string>();
+  if (!creating) return null;
+  const examples = getWorkbookExamples();
+  const close = () => {
+    setTitle('');
+    setStartFrom(STARTER);
+    setError(undefined);
+    cancelNewWorkbook();
+  };
+  const submit = () => {
+    try {
+      startWorkbook({ title: title.trim() || undefined, example: startFrom || undefined });
+      setTitle('');
+      setStartFrom(STARTER);
+      setError(undefined);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
+  const chosen = examples.find((e) => e.id === startFrom);
+  return (
+    <Dialog
+      title="New workbook"
+      subtitle="A name, and what to start from."
+      onClose={close}
+      footerButtons={[
+        { buttonType: 'default', content: 'Cancel', onClick: close },
+        { buttonType: 'primary', content: 'Create', onClick: submit, disabled: loading },
+      ]}
+    >
+      <Box
+        as="form"
+        data-cells-new-workbook=""
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          submit();
+        }}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
+      >
+        {error && <Flash variant="danger">{error}</Flash>}
+        <FormControl>
+          <FormControl.Label>Name</FormControl.Label>
+          <TextInput
+            block
+            autoFocus
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={chosen?.name ?? 'Untitled'}
+          />
+        </FormControl>
+        <RadioGroup name="cells-start-from" onChange={(value) => setStartFrom(value ?? STARTER)}>
+          <RadioGroup.Label>Start from</RadioGroup.Label>
+          <FormControl>
+            <Radio value={STARTER} checked={startFrom === STARTER} />
+            <FormControl.Label>
+              {hasWorkbookStarter() ? 'The starter' : 'An empty sheet'}
+            </FormControl.Label>
+            <FormControl.Caption>
+              {hasWorkbookStarter()
+                ? 'What a new workbook starts from on this page.'
+                : 'A blank sheet to fill in.'}
+            </FormControl.Caption>
+          </FormControl>
+          {examples.map((example) => (
+            <FormControl key={example.id}>
+              <Radio value={example.id} checked={startFrom === example.id} />
+              <FormControl.Label>{example.name}</FormControl.Label>
+              <FormControl.Caption>{example.description}</FormControl.Caption>
+            </FormControl>
+          ))}
+        </RadioGroup>
+      </Box>
+    </Dialog>
   );
 }

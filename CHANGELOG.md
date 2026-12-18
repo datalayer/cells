@@ -11,6 +11,19 @@ one version (see `RELEASE.md`).
 
 ## 1.0.7 — 18 December 2026
 
+- **New workbook starts from an example**: every *New workbook* button, and
+  the palette's, opens a dialog asking for a name and what to start from: the
+  starter (an empty sheet when the host gave none), or a copy of an example
+  (a monthly budget, a sales pipeline with a chart, a project tracker), which
+  stays as it is. `CellsPlugin` takes them as `examples`
+  (`CELLS_EXAMPLE_WORKBOOKS`) and mounts the dialog in its `dialogSlot`
+  (`root`); the create command and the agent's `cells_create_workbook` take an
+  optional `example` id, an unknown one refused, and stay empty without it.
+
+- **The agent's chat chooses how it is shown**, from its header, signed in or
+  not: full-height, floating, draggable, assistant, or docked as a sidebar
+  panel beside the grid, which makes room for it. Needs
+  `@datalayer/agent-runtimes` 1.13.58.
 - **`cells serve` gives its agent a code sandbox**: a Jupyter kernel in the
   folder it serves from, so the agent can read local files and compute
   (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.

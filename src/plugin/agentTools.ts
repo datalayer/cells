@@ -182,10 +182,17 @@ export const CELLS_WORKBOOK_TOOLS: AgentToolBundle = defineAgentTools({
       name: 'cells_create_workbook',
       command: CELLS_WORKBOOK_COMMANDS.create,
       description:
-        'A new workbook, opened on the screen; the answer gives its id. It may start with sample data: read it, and write over it.',
+        'A new workbook, opened on the screen; the answer gives its id. Empty, or a copy of an example the page offers when `example` names one (the example itself stays as it is).',
       parameters: {
         type: 'object',
-        properties: { title: { type: 'string', description: 'A short name.' } },
+        properties: {
+          title: { type: 'string', description: 'A short name.' },
+          example: {
+            type: 'string',
+            description:
+              "The id of an example to start from, such as 'monthly-budget', 'sales-pipeline' or 'project-tracker' on the Cells page; an id the page does not offer is refused. Leave it out for an empty workbook.",
+          },
+        },
         required: ['title'],
       },
     },

@@ -10,7 +10,7 @@
  */
 
 import { SvgCellArtifact } from '@datalayer/design';
-import { startWorkbook, openWorkbook, useWorkbooksState } from '@datalayer/cells/plugin';
+import { beginNewWorkbook, openWorkbook, useWorkbooksState } from '@datalayer/cells/plugin';
 import { Box, Card, useColorPalette } from '@datalayer/primer-addons';
 import { PlusIcon, TableIcon } from '@primer/octicons-react';
 import { Button, Flash, Heading, Text } from '@primer/react';
@@ -179,7 +179,7 @@ export function FrontPage() {
             variant="primary"
             leadingVisual={PlusIcon}
             disabled={loading}
-            onClick={() => startWorkbook()}
+            onClick={beginNewWorkbook}
           >
             New workbook
           </Button>

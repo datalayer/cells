@@ -136,6 +136,14 @@ once signed in, browse them as a tree or a list and open a spreadsheet; the
 plugin contributes the opener for `spreadsheet` artifacts, and each change is
 saved back to the space. Removing it from the list leaves the space as it is.
 
+*New workbook* in `cells serve` asks for a name and what to start from: the
+starter (the table and chart `cells new` writes), or a copy of an example: a
+monthly budget, a sales pipeline with a table ready to chart, a project
+tracker. The examples stay as they are. In a shell of your own, hand
+`CellsPlugin` its `examples` (`CELLS_EXAMPLE_WORKBOOKS`, or your own) and
+render its `root` slot, where the dialog mounts; the create command takes an
+optional `example` id too.
+
 The commands follow `datalayer decks`'; see [the command](docs/cli.md).
 `serve`, `pdf` and `collage` need the interface built (`make build-app`), and
 `pdf` and `collage` the pdf extra (`pip install 'datalayer_cells[pdf]'`).

@@ -11,7 +11,7 @@
  *
  * Slots: `header` for the view selector and the appearance menu, `sidebar`
  * for the workbooks and the plugins manager, `main` for the open workbook,
- * `root` once, for the palette and the agent's chat.
+ * `root` once, for the palette, the *New workbook* dialog and the agent's chat.
  *
  * The Cells agent is one of the plugins: a chat that works on the workbooks
  * through their own commands, once the person signs in to Datalayer. The
@@ -31,6 +31,7 @@ import {
 import type { CellsWorkbook } from '@datalayer/cells';
 import { CellsChartsPlugin } from '@datalayer/cells/charts';
 import {
+  CELLS_EXAMPLE_WORKBOOKS,
   cellsShellPlugins,
   closeWorkbook,
   openWorkbook,
@@ -77,6 +78,8 @@ const createReactor = (config: CellsHostConfig) =>
     ...cellsShellPlugins({
       backendUrl: window.location.origin,
       starter: STARTER,
+      // What *New workbook* offers beside the starter.
+      examples: CELLS_EXAMPLE_WORKBOOKS,
       // Above the plugins manager, as the decks and the documents are.
       listOrder: 0,
     }),
@@ -239,6 +242,21 @@ export default function App({ config }: { config: CellsHostConfig }) {
         <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: page, py: page }}>
           <MainSlot />
         </Box>
+        {/* Where the agent's chat docks when "Sidebar panel" is picked in its
+            header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and
+            so of no width, until then; the page makes room for it. */}
+        <Box
+          as="aside"
+          data-page-agent-sidebar=""
+          sx={{
+            flex: '0 0 auto',
+            display: 'flex',
+            position: ['static', 'static', 'sticky'],
+            top: 0,
+            alignSelf: ['stretch', 'stretch', 'flex-start'],
+            height: ['auto', 'auto', '100dvh'],
+          }}
+        />
       </Box>
     </>
   );

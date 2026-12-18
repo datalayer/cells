@@ -76,8 +76,18 @@ export interface SpaceOrigin {
 export interface WorkbooksBackend {
   /** The origin serving `/cells` (`datalayer cells serve`). */
   readonly url: string;
-  /** What *New workbook* starts from; an empty sheet without it. The create command's is always empty. */
+  /** What *New workbook* starts from; an empty sheet without it. The create command's is empty unless it names an example. */
   readonly starter?: CellsWorkbook;
+}
+
+/** A workbook a new one can start from: *New workbook* offers it beside the starter. */
+export interface WorkbookExample {
+  /** What the create command names it by. */
+  readonly id: string;
+  readonly name: string;
+  /** What it holds, in one line. */
+  readonly description: string;
+  readonly data: CellsWorkbook;
 }
 
 /** Whether the open workbook is written: nothing to say without a backend. */
@@ -100,6 +110,8 @@ interface State {
   readonly error?: string;
   /** The backend has not said yet what it holds: no workbook is made until then. */
   readonly loading?: boolean;
+  /** The *New workbook* dialog is open. */
+  readonly creating?: boolean;
 }
 
 /** A workbook opened from a file the server was given: it is saved in place, under its file's name. */
@@ -117,6 +129,9 @@ let backend: WorkbooksBackend | undefined;
 /** What went wrong when the list was last asked for. */
 let listError: string | undefined;
 let loading = false;
+/** What *New workbook* offers beside the starter. */
+let examples: readonly WorkbookExample[] = [];
+let creating = false;
 /** The workbooks deleted here that the backend still holds. */
 const deleting = new Set<Item>();
 /** For each listing under way, the ids the backend let go of since it was asked. */
@@ -145,6 +160,7 @@ function changed(): void {
     ...(backend || shown?.space?.write ? { saving: shown?.saving || 'saved' } : {}),
     ...(error ? { error } : {}),
     ...(loading ? { loading } : {}),
+    ...(creating ? { creating } : {}),
   };
   for (const l of [...listeners]) l();
 }
@@ -355,10 +371,77 @@ export function createWorkbook(title?: string, data?: CellsWorkbook): string {
   return id;
 }
 
-/** What *New workbook* makes: a workbook holding the starter, or an empty one when the host gave none. */
-export function startWorkbook(): string {
-  return createWorkbook(undefined, backend?.starter);
+/** Offer these examples to *New workbook*, in place of those offered before. Two with one id are refused. */
+export function configureWorkbookExamples(next: readonly WorkbookExample[]): void {
+  const ids = new Set<string>();
+  for (const { id } of next) {
+    if (ids.has(id)) throw new Error(`Two examples have the id '${id}'.`);
+    ids.add(id);
+  }
+  examples = next;
+  changed();
 }
+
+/** The examples *New workbook* offers, in order. */
+export function getWorkbookExamples(): readonly WorkbookExample[] {
+  return examples;
+}
+
+/** Whether *New workbook* starts from the host's starter, rather than an empty sheet. */
+export function hasWorkbookStarter(): boolean {
+  return backend?.starter !== undefined;
+}
+
+const exampleOf = (id: string): WorkbookExample => {
+  const found = examples.find((e) => e.id === id);
+  if (found !== undefined) return found;
+  throw new Error(
+    examples.length === 0
+      ? `There is no example '${id}': this page offers none.`
+      : `There is no example '${id}'; there are ${examples.map((e) => `'${e.id}'`).join(', ')}.`,
+  );
+};
+
+/** Open the *New workbook* dialog, where a name and what to start from are chosen. */
+export function beginNewWorkbook(): void {
+  creating = true;
+  changed();
+}
+
+/** Close the *New workbook* dialog without making a workbook. */
+export function cancelNewWorkbook(): void {
+  creating = false;
+  changed();
+}
+
+/** What {@link startWorkbook} is asked for: a name, and an example to start from. */
+export interface StartWorkbookOptions {
+  /** Its name; the example's name, or the default one, without it. */
+  readonly title?: string;
+  /** The id of an example of {@link getWorkbookExamples}; refused when none has it. */
+  readonly example?: string;
+}
+
+/**
+ * What *New workbook* makes, opened; its id. A copy of the example named (the
+ * example stays as it is), else the host's starter, or an empty sheet when the
+ * host gave none. Closes the *New workbook* dialog.
+ */
+export function startWorkbook({ title, example }: StartWorkbookOptions = {}): string {
+  let id: string;
+  if (example === undefined) id = createWorkbook(title, backend?.starter);
+  else {
+    const chosen = exampleOf(example);
+    id = createWorkbook(title ?? chosen.name, structuredCopy(chosen.data));
+  }
+  creating = false;
+  changed();
+  return id;
+}
+
+/** A workbook's own copy: what is made of it is never the example's. */
+const structuredCopy = (data: CellsWorkbook): CellsWorkbook =>
+  JSON.parse(JSON.stringify(data)) as CellsWorkbook;
 
 /** Open a workbook of the shell's list. */
 export function openWorkbook(id: string): void {
@@ -554,6 +637,8 @@ export function resetWorkbooks(): void {
   backend = undefined;
   listError = undefined;
   loading = false;
+  examples = [];
+  creating = false;
   deleting.clear();
   listings.clear();
   changed();
