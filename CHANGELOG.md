@@ -11,6 +11,11 @@ one version (see `RELEASE.md`).
 
 ## 1.0.7 — 18 December 2026
 
+- **Scrollbars are the page's scrollbar plugin's alone** (`ScrollbarPlugin`, in
+  `cells serve`): the grid no longer carries primer-addons' scrollbar styles
+  itself, so switching the plugin off gives the browser's scrollbars back. The
+  grid still hands its theme's colours to a host that styles scrollbars
+  (`--dla-scrollbar-*`); a host that embeds `<Spreadsheet>` styles them itself.
 - **New workbook starts from an example**: every *New workbook* button, and
   the palette's, opens a dialog asking for a name and what to start from: the
   starter (an empty sheet when the host gave none), or a copy of an example

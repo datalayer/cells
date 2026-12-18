@@ -12,7 +12,7 @@
  * - `/cells/<id>/print?sheet=&theme=&mode=`: the print view (`PrintPage.tsx`).
  */
 
-import { ScrollbarStyles, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
+import { ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
 import * as Reactor from '@datalayer/reactor';
 import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
@@ -77,7 +77,6 @@ if (print) {
     root.render(
       <StrictMode>
         <ThemedProvider useStore={useThemeStore}>
-          <ScrollbarStyles global />
           <App config={config} />
         </ThemedProvider>
       </StrictMode>,

@@ -274,13 +274,12 @@ describe(`<Spreadsheet> (React ${reactVersion})`, () => {
     expect(before.getAttribute('aria-selected')).toBe('false');
   });
 
-  it("wears primer-addons' discreet scrollbars, in the cells theme's colours", () => {
+  it("draws no scrollbar style of its own: the host's does, in the cells theme's colours", () => {
     const div = mount(<Spreadsheet model={createCellsModel()} />);
     const scroller = div.querySelector<HTMLElement>('[data-cells-scroller]')!;
-    expect(scroller.classList.contains('dla-scrollbar')).toBe(true);
-    expect(
-      div.querySelector('style[data-primer-addons-scrollbar=".dla-scrollbar"]'),
-    ).not.toBeNull();
+    // No class and no stylesheet of the grid's: the page's scrollbar plugin styles every scroller.
+    expect(scroller.classList.contains('dla-scrollbar')).toBe(false);
+    expect(div.querySelector('style[data-primer-addons-scrollbar]')).toBeNull();
     // The colours go through primer-addons' variables, no scrollbar-color of the grid's own.
     expect(scroller.style.getPropertyValue('scrollbar-color')).toBe('');
     expect(scroller.getAttribute('style')).not.toMatch(/--cells-scrollbar/);
