@@ -131,7 +131,7 @@ datalayer cells charts ls budget.cells.json
 ```
 
 `cells serve` also shows the reader's Datalayer spaces in its sidebar
-([`@datalayer/reactor-spaces`](https://github.com/datalayer/reactor/tree/main/plugins/spaces)):
+(the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`):
 once signed in, browse them as a tree or a list and open a spreadsheet; the
 plugin contributes the opener for `spreadsheet` artifacts, and each change is
 saved back to the space. Removing it from the list leaves the space as it is.
