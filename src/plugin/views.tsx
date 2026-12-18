@@ -53,7 +53,10 @@ export function WorkbookList(): JSX.Element {
   const confirm = useConfirm();
   // In a backend a deletion is for good: asked first. In the page alone it is a list entry.
   const remove = async (id: string, title: string) => {
+    // A workbook of a space leaves this list only: its space keeps it.
+    const fromSpace = workbooks.find((w) => w.id === id)?.space !== undefined;
     if (
+      !fromSpace &&
       saving !== undefined &&
       !(await confirm({
         title: `Delete ${title}?`,
@@ -106,8 +109,18 @@ export function WorkbookList(): JSX.Element {
                 aria-current={w.id === open ? 'true' : undefined}
                 style={{ fontWeight: w.id === open ? 600 : undefined }}
                 onClick={() => openWorkbook(w.id)}
+                title={
+                  w.space
+                    ? w.space.saves
+                      ? `From ${w.space.name}: edits are saved back to it`
+                      : `A copy from ${w.space.name}: edits stay in this page`
+                    : undefined
+                }
               >
                 {w.title}
+                {w.space ? (
+                  <span style={{ fontWeight: 400, opacity: 0.7 }}>{` · ${w.space.name}`}</span>
+                ) : null}
               </Button>
               <IconButton
                 icon={PencilIcon}

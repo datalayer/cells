@@ -18,12 +18,16 @@
  * again with the workbook's next change: what the backend holds of a workbook
  * (`Item.stored`) is what it answered, never what was asked of it.
  *
+ * A workbook of the reader's spaces, opened here ({@link openSpaceWorkbook}),
+ * joins the list as `space/<id>`; its edits are written back to its space, a
+ * moment after they stop, and never to the backend.
+ *
  * @module plugin/store
  */
 
-import type { ReactorPlatform } from '@datalayer/reactor';
+import type { OpenArtifactRequest, ReactorPlatform } from '@datalayer/reactor';
 import { useSyncExternalStore } from 'react';
-import type { CellsWorkbook } from '../core/format.js';
+import { type CellsWorkbook, validateWorkbook } from '../core/format.js';
 import { type CellsModel, createCellsModel } from '../core/model.js';
 
 /** A workbook in the catalog: what it is called, and what it holds until opened. */
@@ -54,6 +58,18 @@ interface Item {
   /** How it stands with the backend, and what the backend last refused of it. */
   saving?: WorkbookSaving;
   error?: string;
+  /** The space a workbook opened from one came from (source `space`). */
+  space?: SpaceOrigin;
+}
+
+/** Where a workbook opened from a space came from, and how its edits go back. */
+export interface SpaceOrigin {
+  /** The space's name, for the list. */
+  readonly name: string;
+  /** The workbook's id in the space. */
+  readonly artifact: string;
+  /** Writes the workbook back to the space; none for a copy. */
+  readonly write?: (workbook: CellsWorkbook) => Promise<void>;
 }
 
 /** Where the workbooks are kept, and what *New workbook* starts from. */
@@ -67,8 +83,16 @@ export interface WorkbooksBackend {
 /** Whether the open workbook is written: nothing to say without a backend. */
 export type WorkbookSaving = 'saved' | 'edited' | 'saving' | 'failed';
 
+/** A workbook as the list shows it. */
+export interface WorkbookListing {
+  readonly id: string;
+  readonly title: string;
+  /** For a workbook of a space: the space's name, and whether its edits are saved back to it. */
+  readonly space?: { readonly name: string; readonly saves: boolean };
+}
+
 interface State {
-  readonly workbooks: readonly { readonly id: string; readonly title: string }[];
+  readonly workbooks: readonly WorkbookListing[];
   readonly open: string | null;
   /** How the open workbook stands with the backend. */
   readonly saving?: WorkbookSaving;
@@ -109,10 +133,14 @@ const errorNow = (): string | undefined => {
 
 function changed(): void {
   const error = errorNow();
+  const shown = open === null ? undefined : items.get(open);
   state = {
-    workbooks: [...items.values()].map(({ id, title }) => ({ id, title })),
+    workbooks: [...items.values()].map(({ id, title, space }) =>
+      space ? { id, title, space: { name: space.name, saves: space.write !== undefined } } : { id, title },
+    ),
     open,
-    ...(backend ? { saving: (open !== null && items.get(open)?.saving) || 'saved' } : {}),
+    // A workbook of a space is written too: to its space.
+    ...(backend || shown?.space?.write ? { saving: shown?.saving || 'saved' } : {}),
     ...(error ? { error } : {}),
     ...(loading ? { loading } : {}),
   };
@@ -403,6 +431,72 @@ export function removeWorkbook(id: string): void {
   changed();
 }
 
+/** The collection a workbook of a space is filed under: `space/<artifact id>`. */
+export const SPACE_COLLECTION = 'space';
+
+/** Write a workbook back to its space, after the writes before it; what failed is said in the state. */
+const saveToSpace = (item: Item, writeBack: (workbook: CellsWorkbook) => Promise<void>): Promise<void> => {
+  clearTimeout(item.timer);
+  item.timer = undefined;
+  item.written = (item.written ?? Promise.resolve())
+    .then(() => {
+      item.saving = 'saving';
+      changed();
+      return writeBack(content(item));
+    })
+    .then(
+      () => {
+        item.saving = item.timer === undefined ? 'saved' : 'edited';
+        item.error = undefined;
+      },
+      (failure: unknown) => {
+        item.saving = 'failed';
+        item.error = `Not saved to ${item.space?.name ?? 'the space'}: ${
+          failure instanceof Error ? failure.message : String(failure)
+        }`;
+      },
+    )
+    .then(changed);
+  return item.written;
+};
+
+/**
+ * Open a workbook of the reader's spaces, as the reactor's `ArtifactOpeners`
+ * hands it: read and validate it, list it as `space/<id>`, open it. Opened
+ * again, it starts again from what the space holds. Its edits are written
+ * back through the request's `write`; a request without one opens a copy.
+ *
+ * Rejects with a sentence when the content is not a Cells workbook.
+ */
+export async function openSpaceWorkbook(request: OpenArtifactRequest): Promise<string> {
+  let data: CellsWorkbook;
+  try {
+    data = validateWorkbook(await request.content.read());
+  } catch (failure) {
+    throw new Error(
+      `This spreadsheet is not a workbook Cells reads: ${failure instanceof Error ? failure.message : String(failure)}`,
+    );
+  }
+  const id = `${SPACE_COLLECTION}/${slugOf(request.id)}`;
+  const previous = items.get(id);
+  if (previous !== undefined) clearTimeout(previous.timer);
+  const write = request.content.write;
+  items.set(id, {
+    id,
+    title: request.name?.trim() || 'Untitled spreadsheet',
+    data,
+    source: 'space',
+    space: {
+      name: request.location?.name ?? request.location?.handle ?? 'Your space',
+      artifact: request.id,
+      ...(write ? { write: (workbook: CellsWorkbook) => write(workbook) } : {}),
+    },
+  });
+  open = id;
+  changed();
+  return id;
+}
+
 /** The model of a workbook, made on the platform the first time it is asked for. */
 export function workbookModel(id: string, platform: ReactorPlatform): CellsModel {
   const item = items.get(id);
@@ -414,11 +508,15 @@ export function workbookModel(id: string, platform: ReactorPlatform): CellsModel
     });
     item.model = model;
     // The listeners run as the grid changes: the state is told after, outside of a render.
-    if (item.source === 'server')
+    const spaceWrite = item.space?.write;
+    if (item.source === 'server' || spaceWrite !== undefined)
       model.subscribe(() => {
         if (items.get(item.id) !== item) return;
         clearTimeout(item.timer);
-        item.timer = setTimeout(() => void save(item), SAVE_DELAY_MS);
+        item.timer = setTimeout(
+          () => void (spaceWrite ? saveToSpace(item, spaceWrite) : save(item)),
+          SAVE_DELAY_MS,
+        );
         if (item.saving !== 'edited') {
           item.saving = 'edited';
           queueMicrotask(changed);

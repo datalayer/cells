@@ -15,7 +15,10 @@
  *
  * The Cells agent is one of the plugins: a chat that works on the workbooks
  * through their own commands, once the person signs in to Datalayer. The
- * plugins manager switches it and every other plugin off and on.
+ * plugins manager switches it and every other plugin off and on. Signed in,
+ * the spaces plugin lists their spaces in the sidebar, and a spreadsheet of
+ * one opens here as a workbook; the agent lists and opens them too, through
+ * the spaces plugin's tools.
  *
  * The address and the open workbook are kept in step: `/cells/<id>` opens
  * that workbook, and opening one puts its address in the bar.
@@ -39,6 +42,7 @@ import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { ShellPlugin } from '@datalayer/reactor-shell';
+import { SpacesPlugin } from '@datalayer/reactor-spaces';
 import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 import { HomeIcon } from '@primer/octicons-react';
 import { Button, Flash, Text } from '@primer/react';
@@ -78,6 +82,10 @@ const createReactor = (config: CellsHostConfig) =>
       inferenceUrl: config.aiInferenceUrl,
       sandbox: config.sandbox,
     }),
+    // The reader's Datalayer spaces, under the workbooks: a tree or a list of
+    // what each holds, and a spreadsheet of a space opened here — saved back
+    // to it — once they sign in (the same session as the agent's).
+    SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,

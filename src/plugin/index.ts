@@ -20,9 +20,11 @@
 
 import {
   AgentTools,
+  ArtifactOpeners,
   configurePlugin,
   contribution,
   definePlugin,
+  type ArtifactOpener,
   type PlatformInput,
 } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
@@ -41,6 +43,7 @@ import {
   createWorkbook,
   getWorkbooksState,
   loadWorkbooks,
+  openSpaceWorkbook,
   openWorkbook,
   openWorkbookModel,
   removeWorkbook,
@@ -50,6 +53,21 @@ import { WorkbookList, WorkbookView } from './views.js';
 
 /** The name of the Reactor shell plugin `CellsPlugin`. */
 export const CELLS_PLUGIN_NAME = '@datalayer/cells';
+
+/**
+ * What `CellsPlugin` opens of the reader's spaces: their spreadsheets, as
+ * workbooks of the list, their edits saved back to the space. Contributed to
+ * the reactor's `ArtifactOpeners` point, which the spaces plugin hands an
+ * artifact to.
+ */
+export const CELLS_ARTIFACT_OPENER: ArtifactOpener = {
+  types: ['spreadsheet'],
+  label: 'Open in Cells',
+  octicon: 'table',
+  open: async (request) => {
+    await openSpaceWorkbook(request);
+  },
+};
 
 /** The shell commands of `CellsPlugin`: list, create, open, rename and delete workbooks. */
 export const CELLS_COMMANDS = {
@@ -99,7 +117,10 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
   },
   dependencies: [CellsCorePlugin],
   contributionPoints: [WorkbookCatalog],
-  contributes: [contribution(AgentTools, CELLS_WORKBOOK_TOOLS, { id: 'cells-workbooks' })],
+  contributes: [
+    contribution(AgentTools, CELLS_WORKBOOK_TOOLS, { id: 'cells-workbooks' }),
+    contribution(ArtifactOpeners, CELLS_ARTIFACT_OPENER, { id: 'cells' }),
+  ],
   register: ({ registerCommand }) => {
     const undo = [
       registerCommand({

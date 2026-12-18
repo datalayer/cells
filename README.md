@@ -130,6 +130,12 @@ datalayer cells export budget.cells.json --format csv
 datalayer cells charts ls budget.cells.json
 ```
 
+`cells serve` also shows the reader's Datalayer spaces in its sidebar
+([`@datalayer/reactor-spaces`](https://github.com/datalayer/reactor/tree/main/plugins/spaces)):
+once signed in, browse them as a tree or a list and open a spreadsheet; the
+plugin contributes the opener for `spreadsheet` artifacts, and each change is
+saved back to the space. Removing it from the list leaves the space as it is.
+
 The commands follow `datalayer decks`'; see [the command](docs/cli.md).
 `serve`, `pdf` and `collage` need the interface built (`make build-app`), and
 `pdf` and `collage` the pdf extra (`pip install 'datalayer_cells[pdf]'`).
