@@ -5,7 +5,7 @@
  */
 
 /**
- * The front page of `cells serve`: what the application is, then the
+ * The front page of `cells server`: what the application is, then the
  * workbooks, laid out as the Decks and Docs front pages are.
  */
 

@@ -62,7 +62,7 @@ const CELLS_ROUTE = '/cells';
 export interface CellsHostConfig {
   /** The inference service the agent reaches the model at; core's own when unsaid. */
   readonly aiInferenceUrl?: string;
-  /** The code sandbox `cells serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  /** The code sandbox `cells server` runs for the agent: a Jupyter kernel in the folder it started in. */
   readonly sandbox?: PageAgentSandbox;
 }
 

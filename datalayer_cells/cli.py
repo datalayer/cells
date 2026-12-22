@@ -9,8 +9,8 @@ installed beside the Datalayer CLI, the ``cells`` group joins the
 ``datalayer`` command through the ``datalayer.cli`` entry point; on its own,
 ``cells`` runs it. The commands follow ``datalayer decks``'.
 
-    datalayer cells serve                              # the API and the interface, one origin
-    datalayer cells serve budget.cells.json            # open one workbook, saved in place
+    datalayer cells server                              # the API and the interface, one origin
+    datalayer cells server budget.cells.json            # open one workbook, saved in place
     datalayer cells pdf budget.cells.json              # its print view saved as budget.pdf
     datalayer cells collage budget.cells.json          # every sheet on one page: PNG and PDF
     datalayer cells ls                                 # what the store holds
@@ -38,9 +38,9 @@ import socket
 import threading
 import time
 import webbrowser
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from typing import Any, Iterator, List, Optional
+from typing import TYPE_CHECKING, Any, Iterator, List, Optional
 from urllib.parse import quote, urlencode
 
 import typer
@@ -48,6 +48,9 @@ from reactor import PluginManifest
 from reactor.cli import Typer
 
 from .__version__ import __version__
+
+if TYPE_CHECKING:
+    from rich.console import Console
 from .format import FormatError
 from .storage import InvalidWorkbookId, WorkbookNotFound, WorkbookStore, file_slug, split_id
 from .workbook import Workbook, check_sheet_name, column_letters, parse_input
@@ -116,8 +119,37 @@ def _summary(data: dict[str, Any]) -> list[str]:
 # ── The store and the interface ───────────────────────────────────────────
 
 
+#: The animated character beside the waiting line (one of rich's spinners).
+WAITING_SPINNER = "runner"
+
+
+def starting_jupyter_message(folder: Path) -> str:
+    """The line shown while Jupyter starts, naming the folder its kernel runs in."""
+    return f"Starting Jupyter in {folder}…"
+
+
+@contextmanager
+def waiting_for_jupyter(folder: Path, console: Optional["Console"] = None) -> Iterator[None]:
+    """Show that Jupyter is starting until the block ends.
+
+    On a terminal, an animated character runs beside the line, which is
+    cleared once Jupyter answers (or fails); elsewhere (a pipe, a log, CI)
+    the line is printed once, plain.
+    """
+    from rich.console import Console
+
+    console = console or Console(stderr=True)
+    message = starting_jupyter_message(folder)
+    if not console.is_terminal:
+        console.print(message, highlight=False, markup=False, soft_wrap=True)
+        yield
+        return
+    with console.status(message, spinner=WAITING_SPINNER):
+        yield
+
+
 @app.command()
-def serve(
+def server(
     workbook: Optional[str] = typer.Argument(None, help="A workbook file or stored id to open."),
     port: int = typer.Option(DEFAULT_PORT, help="Port to listen on."),
     host: str = typer.Option("127.0.0.1", help="Interface to bind."),
@@ -159,8 +191,11 @@ def serve(
             opened[identifier] = path
 
     url = f"http://{host}:{port}/" + (f"cells/{identifier}" if identifier else "")
-    # Before the host listens: a sandbox that cannot start ends the command.
-    with serving_sandbox(host) as sandbox:
+    # Before the host listens: a sandbox that cannot start ends the command
+    # (reactor gives Jupyter STARTUP_TIMEOUT seconds to answer).
+    with ExitStack() as serving:
+        with waiting_for_jupyter(Path.cwd().resolve()):
+            sandbox = serving.enter_context(serving_sandbox(host))
         application = create_app(with_ui=ui, cells_dir=cells_dir, opened=opened, sandbox=sandbox)
         typer.secho(f"Datalayer Cells on {url}", fg=typer.colors.GREEN, err=True)
         if open_browser and ui:
@@ -186,7 +221,7 @@ def list_workbooks(
     if not records:
         typer.echo(
             f"No workbooks in {store.directory}. Make one with `datalayer cells new`, "
-            "save one from `datalayer cells serve`, or have an agent write one."
+            "save one from `datalayer cells server`, or have an agent write one."
         )
         return
     from rich.console import Console
@@ -661,7 +696,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 )
 #: The commands `cells about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
-    ("datalayer cells serve [WORKBOOK]", "the Cells interface in your browser"),
+    ("datalayer cells server [WORKBOOK]", "the Cells interface in your browser"),
     ("datalayer cells new WORKBOOK", "a workbook with a table and its chart"),
     ("datalayer cells get | set WORKBOOK REF", "read or write a range"),
     ("datalayer cells pdf WORKBOOK", "the print view as a PDF"),
@@ -725,7 +760,7 @@ manifest = PluginManifest(
     name="cells",
     version=__version__,
     description=(
-        "The `cells` command group: about, charts, collage, delete, export, get, ls, new, pdf, serve, set, show."
+        "The `cells` command group: about, charts, collage, delete, export, get, ls, new, pdf, server, set, show."
     ),
     emoji="🧮",
     author="Datalayer",

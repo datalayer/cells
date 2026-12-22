@@ -4,7 +4,7 @@
 
 """The workbooks API: list, read, write and delete workbooks as CellsWorkbook JSON.
 
-Mounted under ``/cells`` by ``datalayer cells serve``, as ``datalayer_decks``
+Mounted under ``/cells`` by ``datalayer cells server``, as ``datalayer_decks``
 mounts its decks under ``/decks``; the interface reads and saves through it.
 """
 

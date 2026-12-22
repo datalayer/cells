@@ -92,7 +92,7 @@ export interface CellsPluginConfig {
   /** Whether to contribute a "Spreadsheets" view to the shell's selector, and where. */
   shellView: boolean;
   shellViewOrder: number;
-  /** The origin serving `/cells` (`datalayer cells serve`), where the workbooks are kept; the page alone without it. */
+  /** The origin serving `/cells` (`datalayer cells server`), where the workbooks are kept; the page alone without it. */
   backendUrl?: string;
   /** What *New workbook* starts from, with a backend; an empty sheet without it. The create command's is empty unless it names an example. */
   starter?: CellsWorkbook;

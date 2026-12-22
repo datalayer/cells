@@ -4,7 +4,7 @@
 
 """Where workbooks live on disk: one ``.cells.json`` file per workbook, in one directory.
 
-The store of ``datalayer cells serve``, ``ls``, ``show`` and ``delete``, as
+The store of ``datalayer cells server``, ``ls``, ``show`` and ``delete``, as
 ``datalayer_decks``' DeckStore is the decks': a file named after the
 workbook, in a directory the operator can back up, version and read with
 ``cat``, and that every other ``datalayer cells`` command opens as it opens
@@ -14,7 +14,7 @@ Addresses follow the decks': a workbook of a collection is
 ``collection/slug.cells.json``, a standalone one ``slug.cells.json``. The id
 the API speaks is the address without the extension.
 
-A workbook opened from elsewhere (``datalayer cells serve budget.cells.json``)
+A workbook opened from elsewhere (``datalayer cells server budget.cells.json``)
 joins the store under an id of its own (``opened``) and stays where it is:
 the interface's saves write that file, not a copy.
 """

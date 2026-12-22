@@ -11,7 +11,7 @@
  * grid; it stays made, so switching away and back keeps its state and history.
  *
  * With a backend ({@link configureWorkbooksBackend}: the `/cells` API of
- * `datalayer cells serve`), the list is what the backend holds, and every
+ * `datalayer cells server`), the list is what the backend holds, and every
  * change is written to it: a new workbook, a rename, a deletion, and the open
  * grid's edits, a moment after they stop. The page answers at once and the
  * write follows; one that fails is said in the state's `error`, and is made
@@ -74,7 +74,7 @@ export interface SpaceOrigin {
 
 /** Where the workbooks are kept, and what *New workbook* starts from. */
 export interface WorkbooksBackend {
-  /** The origin serving `/cells` (`datalayer cells serve`). */
+  /** The origin serving `/cells` (`datalayer cells server`). */
   readonly url: string;
   /** What *New workbook* starts from; an empty sheet without it. The create command's is empty unless it names an example. */
   readonly starter?: CellsWorkbook;

@@ -159,7 +159,7 @@ const PROJECT_TRACKER = workbook(
   ]),
 );
 
-/** The example workbooks of `cells serve`'s page: what a host passes as `CellsPlugin`'s `examples`. */
+/** The example workbooks of `cells server`'s page: what a host passes as `CellsPlugin`'s `examples`. */
 export const CELLS_EXAMPLE_WORKBOOKS: readonly WorkbookExample[] = [
   {
     id: 'monthly-budget',

@@ -13,7 +13,7 @@ print it, collage it, and keep workbooks in a store.
 
 | Command | What it does |
 | --- | --- |
-| `serve [WORKBOOK]` | The workbooks API and the Cells interface on one origin (`http://127.0.0.1:8798`); with a workbook, opens it in the browser. |
+| `server [WORKBOOK]` | The workbooks API and the Cells interface on one origin (`http://127.0.0.1:8798`); with a workbook, opens it in the browser. |
 | `pdf WORKBOOK` | The workbook's print view saved as `<name>.pdf`: each sheet drawn whole on its own page (`--sheet` for one). |
 | `collage WORKBOOK` | Every sheet on one page, in a grid: `<name>-collage.png` and a one-page `<name>-collage.pdf`. |
 | `ls` | The workbooks of the store, one per line (`--json` for all of them). |
@@ -27,8 +27,8 @@ print it, collage it, and keep workbooks in a store.
 | `about` | What Cells is, its first commands and its version. |
 
 ```bash
-datalayer cells serve                         # the store's workbooks, and a new one
-datalayer cells serve budget.cells.json       # open one workbook: the interface saves into the file
+datalayer cells server                         # the store's workbooks, and a new one
+datalayer cells server budget.cells.json       # open one workbook: the interface saves into the file
 datalayer cells pdf budget.cells.json         # budget.pdf
 datalayer cells pdf budget.cells.json --sheet Summary --mode dark -o summary.pdf
 datalayer cells collage budget.cells.json     # budget-collage.png and budget-collage.pdf
@@ -49,15 +49,18 @@ its id `collection/slug`; a standalone one `slug.cells.json` and `slug`.
 A store's files are workbooks as any other: `get`, `set`, `export` and
 `charts` open them by id.
 
-A workbook file opened by `serve` stays where it is, under the id
+A workbook file opened by `server` stays where it is, under the id
 `opened/<name>`: the interface's saves write that file (validated first), and
 `delete` refuses it, since the file is yours rather than the store's.
 
 ## The interface, the print view
 
-`cells serve` also gives its agent a code sandbox: a Jupyter kernel on your
+`cells server` also gives its agent a code sandbox: a Jupyter kernel on your
 machine, started before the server listens and stopped with it, whose working
-directory is the folder you ran the command in. The agent's spec declares it
+directory is the folder you ran the command in. While it starts, the terminal
+shows `Starting Jupyter in <folder>…` beside an animated runner, cleared once
+Jupyter answers (off a terminal, the line is printed once); a Jupyter that
+does not answer in time ends the command with the reason. The agent's spec declares it
 (`sandboxVariant: 'jupyter-server'`) and the server says where it is in
 `GET /config`; the agent then has the `execute_code` tool, so it reads the
 files of that folder (notes, CSV, a draft) and computes there what it puts in
@@ -65,11 +68,11 @@ a workbook. The kernel runs code as you, so the sandbox is served on a loopback
 interface only (`--host 127.0.0.1`, the default; another interface is refused)
 and answers this server's own page only. It needs `jupyter_server`,
 `ipykernel` and `code_sandboxes`, which the package brings
-(`datalayer_reactor[sandbox]`); when they are missing, `serve` stops and says
+(`datalayer_reactor[sandbox]`); when they are missing, `server` stops and says
 what to install.
 
-`serve`, `pdf` and `collage` need the interface built: `make build-app` in
-the checkout writes it to `app/dist`. Without it `serve` serves the API alone
+`server`, `pdf` and `collage` need the interface built: `make build-app` in
+the checkout writes it to `app/dist`. Without it `server` serves the API alone
 (`/cells`, `/cells/<id>`, `/config`), and `pdf` and `collage` say so.
 
 - `/` lists the store's workbooks and makes a new one.

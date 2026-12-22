@@ -118,7 +118,7 @@ wb.save("budget.cells.json")
 ```
 
 ```bash
-datalayer cells serve budget.cells.json       # the interface, saving into the file
+datalayer cells server budget.cells.json       # the interface, saving into the file
 datalayer cells pdf budget.cells.json         # the print view: budget.pdf
 datalayer cells collage budget.cells.json     # every sheet on one page, PNG and PDF
 datalayer cells new budget.cells.json         # a table and its chart to start from (or `new q3/budget` in the store)
@@ -130,13 +130,13 @@ datalayer cells export budget.cells.json --format csv
 datalayer cells charts ls budget.cells.json
 ```
 
-`cells serve` also shows the reader's Datalayer spaces in its sidebar
+`cells server` also shows the reader's Datalayer spaces in its sidebar
 (the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`):
 once signed in, browse them as a tree or a list and open a spreadsheet; the
 plugin contributes the opener for `spreadsheet` artifacts, and each change is
 saved back to the space. Removing it from the list leaves the space as it is.
 
-*New workbook* in `cells serve` asks for a name and what to start from: the
+*New workbook* in `cells server` asks for a name and what to start from: the
 starter (the table and chart `cells new` writes), or a copy of an example: a
 monthly budget, a sales pipeline with a table ready to chart, a project
 tracker. The examples stay as they are. In a shell of your own, hand
@@ -145,7 +145,7 @@ render its `root` slot, where the dialog mounts; the create command takes an
 optional `example` id too.
 
 The commands follow `datalayer decks`'; see [the command](docs/cli.md).
-`serve`, `pdf` and `collage` need the interface built (`make build-app`), and
+`server`, `pdf` and `collage` need the interface built (`make build-app`), and
 `pdf` and `collage` the pdf extra (`pip install 'datalayer_cells[pdf]'`).
 
 ## Examples

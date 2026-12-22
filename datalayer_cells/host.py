@@ -2,7 +2,7 @@
 #
 # MIT License
 
-"""``datalayer cells serve``: the workbooks API and the Cells interface, one origin.
+"""``datalayer cells server``: the workbooks API and the Cells interface, one origin.
 
 The interface is the Vite app in ``app/``, built by ``make build-app`` into
 ``app/dist`` (or carried by a wheel under ``share/datalayer/reactor/apps/cells``).
@@ -60,7 +60,7 @@ def create_app(
     config: dict[str, Any] = {
         "opened": sorted(store.opened),
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
-        # The agent's code sandbox, started by `serve` before it listens.
+        # The agent's code sandbox, started by `server` before it listens.
         "sandbox": sandbox.describe() if sandbox is not None else None,
     }
 

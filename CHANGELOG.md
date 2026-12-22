@@ -9,6 +9,18 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.8
+
+### Changed
+
+- **The command is now `cells server`** (`datalayer cells server`): `serve`
+  is gone, with no alias.
+- **`cells server` says when Jupyter is starting**: `Starting Jupyter in
+  <folder>…` beside an animated runner until the agent's kernel answers,
+  then cleared; off a terminal (a pipe, CI) the line is printed once. A
+  Jupyter that does not come up within reactor's startup timeout ends the
+  command with the reason.
+
 ## 1.0.7 — 18 December 2026
 
 - **Scrollbars are the page's scrollbar plugin's alone** (`ScrollbarPlugin`, in

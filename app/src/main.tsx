@@ -5,7 +5,7 @@
  */
 
 /**
- * The interface of `datalayer cells serve`, two views read from the address:
+ * The interface of `datalayer cells server`, two views read from the address:
  *
  * - `/` and `/cells/<id>`: the shell (`App.tsx`), the workbooks of the store
  *   or the open one, saved back through the API as it changes;
@@ -56,7 +56,7 @@ async function hostConfig(): Promise<CellsHostConfig> {
   }
   return {
     ...(typeof body.ai_inference_url === 'string' ? { aiInferenceUrl: body.ai_inference_url } : {}),
-    // The agent's code sandbox, which `cells serve` runs: a description this
+    // The agent's code sandbox, which `cells server` runs: a description this
     // page cannot read fails here, said, rather than leaving the agent without it.
     sandbox: readPageAgentSandbox(body.sandbox),
   };

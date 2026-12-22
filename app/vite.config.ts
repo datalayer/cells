@@ -32,10 +32,10 @@ function textQuery(): Plugin {
 }
 
 /**
- * The interface `datalayer cells serve` serves at `/`: built on the package's
+ * The interface `datalayer cells server` serves at `/`: built on the package's
  * source, as the examples are, into `app/dist` (`make build-app`), where
  * `datalayer_cells.host.ui_directory` finds it. `npm run dev:app` serves it on
- * :3078 against a `datalayer cells serve` on :8798.
+ * :3078 against a `datalayer cells server` on :8798.
  */
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),

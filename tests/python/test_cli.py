@@ -19,7 +19,7 @@ runner = CliRunner()
 
 
 class _Kernel:
-    """A stand-in for the Jupyter kernel `serve` starts: nothing runs."""
+    """A stand-in for the Jupyter kernel `server` starts: nothing runs."""
 
     stopped = 0
 
@@ -38,7 +38,7 @@ class _Kernel:
 
 
 def no_kernel(monkeypatch) -> None:
-    """``serve`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
+    """``server`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
     import reactor.sandbox as sandbox
 
     real = sandbox.start_local_sandbox
@@ -94,7 +94,7 @@ def test_refusals_exit_non_zero_with_a_sentence(tmp_path: Path):
 def test_version_and_the_plugin():
     about = runner.invoke(app, ["about"]).output
     assert __version__ in about
-    assert "Datalayer Cells" in about and "spreadsheet" in about and "cells serve" in about
+    assert "Datalayer Cells" in about and "spreadsheet" in about and "cells server" in about
     assert runner.invoke(app, ["version"]).exit_code != 0
     manifest, extension = plugin()
     assert manifest.name == "cells"
@@ -147,7 +147,7 @@ def test_a_file_wins_over_a_stored_id(tmp_path: Path, monkeypatch):
     assert runner.invoke(app, ["show", "q3/budget", "--cells-dir", str(store)]).output.startswith("File\t")
 
 
-def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypatch):
+def test_server_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypatch):
     from fastapi.testclient import TestClient
 
     path = book(tmp_path)
@@ -167,9 +167,12 @@ def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypat
     no_kernel(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("reactor.host.run_reactor_host", run)
-    result = runner.invoke(app, ["serve", str(path), "--no-ui", "--no-open", "--cells-dir", str(tmp_path / "store")])
+    result = runner.invoke(app, ["server", str(path), "--no-ui", "--no-open", "--cells-dir", str(tmp_path / "store")])
     assert result.exit_code == 0, result.output
     assert "http://127.0.0.1:8798/cells/opened/budget" in result.output
+    # Off a terminal, the waiting line is printed once, before the address.
+    starting = result.output.index(f"Starting Jupyter in {tmp_path.resolve()}…")
+    assert result.output.index("Datalayer Cells on") > starting
     assert [r["id"] for r in captured["listed"]] == ["opened/budget"]
     assert captured["saved"].status_code == 200
     assert Workbook.load(path).read("A1") == [["Line"]]
@@ -178,22 +181,74 @@ def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypat
     assert captured["config"] == {
         "opened": ["opened/budget"],
         "ai_inference_url": ANY,
-        # The agent's code sandbox, in the folder `serve` ran in.
+        # The agent's code sandbox, in the folder `server` ran in.
         "sandbox": {"url": "/sandbox", "variant": "jupyter-server", "root": str(tmp_path.resolve()), "tools": ["execute_code"]},
     }
     assert captured["options"]["port"] == 8798
 
 
-def test_serve_without_a_built_interface_serves_the_api(tmp_path: Path, monkeypatch):
+def test_server_without_a_built_interface_serves_the_api(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("datalayer_cells.host.ui_directory", lambda: None)
     no_kernel(monkeypatch)
     monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
     opened: list = []
     monkeypatch.setattr("webbrowser.open", opened.append)
-    result = runner.invoke(app, ["serve", "--cells-dir", str(tmp_path)])
+    result = runner.invoke(app, ["server", "--cells-dir", str(tmp_path)])
     assert result.exit_code == 0, result.output
     assert "The interface has not been built" in result.output and opened == []
 
+
+
+def test_waiting_for_jupyter_prints_one_plain_line_off_a_terminal(tmp_path: Path):
+    import io
+
+    from rich.console import Console
+
+    from datalayer_cells.cli import waiting_for_jupyter
+
+    out = io.StringIO()
+    ran = []
+    with waiting_for_jupyter(tmp_path, console=Console(file=out, force_terminal=False)):
+        ran.append(True)
+    assert ran == [True]
+    assert out.getvalue() == f"Starting Jupyter in {tmp_path}…\n"
+
+
+def test_waiting_for_jupyter_animates_on_a_terminal_and_clears_once_ready(tmp_path: Path):
+    import io
+
+    from rich.console import Console
+
+    from datalayer_cells.cli import waiting_for_jupyter
+
+    out = io.StringIO()
+    console = Console(file=out, force_terminal=True, width=200)
+    with waiting_for_jupyter(tmp_path, console=console):
+        assert console._live_stack, "the spinner runs while Jupyter starts"
+    assert not console._live_stack
+    assert f"Starting Jupyter in {tmp_path}…" in out.getvalue()
+
+
+def test_server_stops_with_the_reason_when_jupyter_does_not_come_up(tmp_path: Path, monkeypatch):
+    import reactor.sandbox as sandbox
+
+    class _Late(_Kernel):
+        def start(self) -> None:
+            raise TimeoutError("Jupyter did not answer within 60s")
+
+    real = sandbox.start_local_sandbox
+    monkeypatch.setattr(
+        sandbox,
+        "start_local_sandbox",
+        lambda root, *, host, factory=None: real(root, host=host, factory=lambda _root: _Late()),
+    )
+    monkeypatch.chdir(tmp_path)
+    ran: list = []
+    monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: ran.append(options))
+    result = runner.invoke(app, ["server", "--no-ui", "--no-open", "--cells-dir", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "Starting Jupyter in" in result.output
+    assert "did not answer within 60s" in result.output and ran == []
 
 def test_the_api_creates_and_refuses(tmp_path: Path):
     from fastapi.testclient import TestClient
@@ -346,7 +401,7 @@ def test_the_plugin_adds_the_group_and_keeps_the_house_style():
     extension.provide_cli(host)
     result = runner.invoke(host, ["cells", "--help"])
     assert result.exit_code == 0
-    for command in ("charts", "collage", "delete", "export", "get", "ls", "new", "pdf", "serve", "set", "show", "about"):
+    for command in ("charts", "collage", "delete", "export", "get", "ls", "new", "pdf", "server", "set", "show", "about"):
         assert command in result.output and command in manifest.description
     assert help_style_violations(host) == []
     # Listed alphabetically, as the reactor's Typer lists them.

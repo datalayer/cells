@@ -1,4 +1,4 @@
-// The interface of `datalayer cells serve`, type-checked on the package's source.
+// The interface of `datalayer cells server`, type-checked on the package's source.
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
