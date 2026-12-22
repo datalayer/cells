@@ -172,7 +172,9 @@ def test_server_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypa
     assert "http://127.0.0.1:8798/cells/opened/budget" in result.output
     # Off a terminal, the waiting line is printed once, before the address.
     starting = result.output.index(f"Starting Jupyter in {tmp_path.resolve()}…")
-    assert result.output.index("Datalayer Cells on") > starting
+    # The sandbox's line comes once the waiting line is cleared, then the address.
+    ready = result.output.index("code sandbox: a Jupyter kernel in")
+    assert starting < ready < result.output.index("Datalayer Cells on")
     assert [r["id"] for r in captured["listed"]] == ["opened/budget"]
     assert captured["saved"].status_code == 200
     assert Workbook.load(path).read("A1") == [["Line"]]
@@ -249,6 +251,14 @@ def test_server_stops_with_the_reason_when_jupyter_does_not_come_up(tmp_path: Pa
     assert result.exit_code == 1
     assert "Starting Jupyter in" in result.output
     assert "did not answer within 60s" in result.output and ran == []
+
+
+def test_server_on_a_reachable_interface_is_refused_a_sandbox(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
+    result = runner.invoke(app, ["server", "--no-ui", "--no-open", "--host", "0.0.0.0", "--cells-dir", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "loopback" in result.output
+    assert "Starting Jupyter" not in result.output
 
 def test_the_api_creates_and_refuses(tmp_path: Path):
     from fastapi.testclient import TestClient

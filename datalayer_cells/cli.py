@@ -38,7 +38,7 @@ import socket
 import threading
 import time
 import webbrowser
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, List, Optional
 from urllib.parse import quote, urlencode
@@ -148,6 +148,37 @@ def waiting_for_jupyter(folder: Path, console: Optional["Console"] = None) -> It
         yield
 
 
+@contextmanager
+def _serving_sandbox(host: str) -> Iterator[Any]:
+    """The agent's code sandbox for as long as the command serves, its start waited for.
+
+    ``reactor.sandbox.serving_sandbox`` with :func:`waiting_for_jupyter`
+    around the start only: the sandbox's ready line is printed once the
+    waiting line is cleared, since a line printed while the animation runs
+    is erased with it. Jupyter that does not answer within reactor's
+    ``STARTUP_TIMEOUT`` ends the command with the reason (exit code 1), as
+    does an interface refused a sandbox (then without the waiting line).
+    """
+    from reactor.sandbox import SANDBOX_TOOLS, SandboxUnavailable, is_loopback, start_local_sandbox
+
+    folder = Path.cwd().resolve()
+    try:
+        with waiting_for_jupyter(folder) if is_loopback(host) else nullcontext():
+            sandbox = start_local_sandbox(folder, host=host)
+    except SandboxUnavailable as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from error
+    typer.secho(
+        f"The agent's code sandbox: a Jupyter kernel in {sandbox.root} (tools: {', '.join(SANDBOX_TOOLS)})",
+        fg=typer.colors.GREEN,
+        err=True,
+    )
+    try:
+        yield sandbox
+    finally:
+        sandbox.stop()
+
+
 @app.command()
 def server(
     workbook: Optional[str] = typer.Argument(None, help="A workbook file or stored id to open."),
@@ -165,7 +196,6 @@ def server(
     this machine, working in the folder the command runs in.
     """
     from reactor.host import run_reactor_host
-    from reactor.sandbox import serving_sandbox
 
     from .host import create_app, ui_directory
 
@@ -191,11 +221,8 @@ def server(
             opened[identifier] = path
 
     url = f"http://{host}:{port}/" + (f"cells/{identifier}" if identifier else "")
-    # Before the host listens: a sandbox that cannot start ends the command
-    # (reactor gives Jupyter STARTUP_TIMEOUT seconds to answer).
-    with ExitStack() as serving:
-        with waiting_for_jupyter(Path.cwd().resolve()):
-            sandbox = serving.enter_context(serving_sandbox(host))
+    # Before the host listens: a sandbox that cannot start ends the command.
+    with _serving_sandbox(host) as sandbox:
         application = create_app(with_ui=ui, cells_dir=cells_dir, opened=opened, sandbox=sandbox)
         typer.secho(f"Datalayer Cells on {url}", fg=typer.colors.GREEN, err=True)
         if open_browser and ui:

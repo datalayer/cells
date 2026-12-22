@@ -9,6 +9,17 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.9
+
+### Fixed
+
+- **`cells server` keeps the code sandbox's line**: `The agent's code
+  sandbox: a Jupyter kernel in <folder> (tools: execute_code)` was printed
+  while the waiting animation ran, and erased with it. Only Jupyter's start
+  is waited for now; the line follows once the waiting line is cleared,
+  then the address. An interface refused a sandbox (`--host 0.0.0.0`) gets
+  the refusal alone, without a waiting line.
+
 ## 1.0.8
 
 ### Changed
