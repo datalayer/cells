@@ -121,7 +121,7 @@
   "scripts": {
     "bench": "node scripts/bench.mjs",
     "bench:compare": "node scripts/bench-compare.mjs",
-    "build": "tsc -p tsconfig.json",
+    "build": "npm run build:lib && npm run build:app",
     "build:app": "NODE_OPTIONS=--max-old-space-size=8192 vite build --config app/vite.config.ts",
     "build:lib": "tsc -p tsconfig.json",
     "check:node": "node scripts/check-node-load.mjs",

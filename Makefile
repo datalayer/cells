@@ -12,7 +12,7 @@ clean: ## remove build outputs
 	npm run clean
 
 build-lib: ## build the TypeScript package into lib/
-	npm run build
+	npm run build:lib
 
 build: build-lib build-app ## build the package and the interface (as docs and decks do)
 
