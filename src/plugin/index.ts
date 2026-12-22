@@ -265,5 +265,6 @@ export * from './agentTools.js';
 export { CELLS_EXAMPLE_WORKBOOKS } from './examples.js';
 export { ShellView, WorkbookCatalog } from './points.js';
 export * from './store.js';
-export { NewWorkbookDialog, WorkbookList, WorkbookView } from './views.js';
+export * from './transfer.js';
+export { NewWorkbookDialog, WorkbookBar, WorkbookList, WorkbookView } from './views.js';
 export default CellsPlugin;

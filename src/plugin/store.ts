@@ -22,6 +22,11 @@
  * joins the list as `space/<id>`; its edits are written back to its space, a
  * moment after they stop, and never to the backend.
  *
+ * An example opened as itself ({@link openWorkbookExample}) is shown as
+ * `example/<id>`, read-only and outside the list: it is never renamed,
+ * deleted, edited or written anywhere; {@link startWorkbook} makes a copy of
+ * it to edit.
+ *
  * @module plugin/store
  */
 
@@ -43,7 +48,7 @@ interface Item {
   title: string;
   data?: CellsWorkbook;
   model?: CellsModel;
-  /** Which registration put it here (`host`, a plugin's contribution, `new`, or `server`): removing one leaves the others. */
+  /** Which registration put it here (`host`, a plugin's contribution, `new`, `server`, `space` or `example`): removing one leaves the others. */
   source: string;
   /** The last write to the backend: the next one waits for it, so a save never overtakes a creation. */
   written?: Promise<void>;
@@ -112,10 +117,14 @@ interface State {
   readonly loading?: boolean;
   /** The *New workbook* dialog is open. */
   readonly creating?: boolean;
+  /** The open workbook is this example, shown as itself: read-only. */
+  readonly example?: string;
 }
 
 /** A workbook opened from a file the server was given: it is saved in place, under its file's name. */
 const OPENED = 'opened/';
+/** An example shown as itself, read-only. */
+const EXAMPLE = 'example/';
 const SAVE_DELAY_MS = 800;
 /** The longest address segment the backend files a workbook under. */
 const SLUG_MAX = 64;
@@ -149,18 +158,25 @@ const errorNow = (): string | undefined => {
 function changed(): void {
   const error = errorNow();
   const shown = open === null ? undefined : items.get(open);
+  const example = shown?.source === 'example' ? shown.id.slice(EXAMPLE.length) : undefined;
   state = {
-    workbooks: [...items.values()].map(({ id, title, space }) =>
-      space
-        ? { id, title, space: { name: space.name, saves: space.write !== undefined } }
-        : { id, title },
-    ),
+    // An example shown as itself is not one of the workbooks.
+    workbooks: [...items.values()]
+      .filter((item) => item.source !== 'example')
+      .map(({ id, title, space }) =>
+        space
+          ? { id, title, space: { name: space.name, saves: space.write !== undefined } }
+          : { id, title },
+      ),
     open,
-    // A workbook of a space is written too: to its space.
-    ...(backend || shown?.space?.write ? { saving: shown?.saving || 'saved' } : {}),
+    // A workbook of a space is written too: to its space. An example never is.
+    ...((backend || shown?.space?.write) && example === undefined
+      ? { saving: shown?.saving || 'saved' }
+      : {}),
     ...(error ? { error } : {}),
     ...(loading ? { loading } : {}),
     ...(creating ? { creating } : {}),
+    ...(example !== undefined ? { example } : {}),
   };
   for (const l of [...listeners]) l();
 }
@@ -379,6 +395,12 @@ export function configureWorkbookExamples(next: readonly WorkbookExample[]): voi
     ids.add(id);
   }
   examples = next;
+  // An example no longer offered is no longer shown; one still offered shows its new content when opened again.
+  for (const [id, item] of [...items])
+    if (item.source === 'example') {
+      items.delete(id);
+      if (open === id) open = null;
+    }
   changed();
 }
 
@@ -400,6 +422,37 @@ const exampleOf = (id: string): WorkbookExample => {
       ? `There is no example '${id}': this page offers none.`
       : `There is no example '${id}'; there are ${examples.map((e) => `'${e.id}'`).join(', ')}.`,
   );
+};
+
+/**
+ * Show an example as itself, read-only: nothing in it is edited, renamed,
+ * deleted or written, and the agent's writing tools are refused on it. Its id
+ * (`example/<example id>`). {@link startWorkbook} with its id makes a copy to edit.
+ */
+export function openWorkbookExample(example: string): string {
+  const chosen = exampleOf(example);
+  const id = `${EXAMPLE}${chosen.id}`;
+  if (!items.has(id))
+    items.set(id, { id, title: chosen.name, data: structuredCopy(chosen.data), source: 'example' });
+  open = id;
+  changed();
+  return id;
+}
+
+/** The example a workbook id shows as itself, or `undefined` for a workbook of the list. */
+export function exampleOfWorkbook(id: string): WorkbookExample | undefined {
+  if (items.get(id)?.source !== 'example') return undefined;
+  return examples.find((e) => `${EXAMPLE}${e.id}` === id);
+}
+
+/** Refuse to rename or delete an example shown as itself. */
+const notAnExample = (item: Item, change: 'rename' | 'delete'): void => {
+  if (item.source === 'example')
+    throw new Error(
+      change === 'rename'
+        ? `'${item.title}' is an example, read-only: make a copy to rename it.`
+        : `'${item.title}' is an example, not a workbook of the list: there is nothing to delete.`,
+    );
 };
 
 /** Open the *New workbook* dialog, where a name and what to start from are chosen. */
@@ -463,6 +516,7 @@ export function closeWorkbook(): void {
 export function renameWorkbook(id: string, title: string): string {
   const item = items.get(id);
   if (item === undefined) throw new Error(`There is no workbook '${id}'.`);
+  notAnExample(item, 'rename');
   if (title.trim() === '') throw new Error('A workbook needs a title.');
   if (backend === undefined || item.source !== 'server') {
     item.title = title.trim();
@@ -489,6 +543,7 @@ export function renameWorkbook(id: string, title: string): string {
 export function removeWorkbook(id: string): void {
   const item = items.get(id);
   if (item === undefined) throw new Error(`There is no workbook '${id}'.`);
+  notAnExample(item, 'delete');
   if (item.source === 'server' && id.startsWith(OPENED))
     throw new Error(`'${id}' is a file opened in place: delete the file itself.`);
   items.delete(id);
@@ -593,6 +648,8 @@ export function workbookModel(id: string, platform: ReactorPlatform): CellsModel
     const model = createCellsModel({
       reactor: platform,
       ...(item.data ? { data: item.data } : {}),
+      // An example shown as itself: every edit is refused, the agent's included.
+      ...(item.source === 'example' ? { readOnly: true } : {}),
     });
     item.model = model;
     // The listeners run as the grid changes: the state is told after, outside of a render.

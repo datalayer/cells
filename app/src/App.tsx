@@ -34,7 +34,9 @@ import {
   CELLS_EXAMPLE_WORKBOOKS,
   cellsShellPlugins,
   closeWorkbook,
+  getWorkbookExamples,
   openWorkbook,
+  openWorkbookExample,
   useWorkbooksState,
 } from '@datalayer/cells/plugin';
 import { Box } from '@datalayer/primer-addons';
@@ -113,7 +115,13 @@ function useAddressBar(): void {
   const resolved = useRef(false);
   useEffect(() => {
     const wanted = addressed();
-    if (!resolved.current && wanted && workbooks.some((w) => w.id === wanted)) {
+    if (resolved.current || !wanted) return;
+    // An example's address shows it again as itself, read-only.
+    const example = getWorkbookExamples().find((e) => `example/${e.id}` === wanted);
+    if (example !== undefined) {
+      resolved.current = true;
+      openWorkbookExample(example.id);
+    } else if (workbooks.some((w) => w.id === wanted)) {
       resolved.current = true;
       openWorkbook(wanted);
     }
@@ -138,17 +146,20 @@ const SAVING = {
 
 /** The open workbook's name, whether it is saved, and the ways out of it. */
 function OpenWorkbook() {
-  const { open, saving } = useWorkbooksState();
+  const { open, saving, example } = useWorkbooksState();
   if (open === null) return null;
   return (
     <>
       <Text sx={{ fontWeight: 'semibold' }}>{open}</Text>
       <Text role="status" sx={{ color: 'fg.muted', fontSize: 1 }}>
-        {SAVING[saving ?? 'saved']}
+        {example !== undefined ? 'Read-only' : SAVING[saving ?? 'saved']}
       </Text>
-      <Button as="a" size="small" href={`${CELLS_ROUTE}/${open}/print`} target="_blank">
-        Print
-      </Button>
+      {/* An example is in the page only: the server has none to print. */}
+      {example === undefined && (
+        <Button as="a" size="small" href={`${CELLS_ROUTE}/${open}/print`} target="_blank">
+          Print
+        </Button>
+      )}
       <Button size="small" leadingVisual={HomeIcon} onClick={() => closeWorkbook()}>
         Home
       </Button>

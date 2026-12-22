@@ -144,6 +144,20 @@ tracker. The examples stay as they are. In a shell of your own, hand
 render its `root` slot, where the dialog mounts; the create command takes an
 optional `example` id too.
 
+The examples are listed under *Examples* in the sidebar too: one opened there
+is shown as itself, read-only (no typing, formatting, sheet changes or import,
+and the agent's writing tools are refused); *Make a copy* starts a workbook
+from it to edit.
+
+Every open workbook has *Export* and *Import* above its grid. *Export*
+downloads the workbook's spec as YAML (`<id>.cells.yaml`); its menu downloads
+the sheet shown alone (`<id>-<sheet>.sheet.yaml`). *Import* reads a YAML or
+JSON file (a `.cells.json` too) in place of the whole workbook; its menu adds
+the sheets of a workbook file after the workbook's own (a clashing name gets
+` 2`, its formulas and charts following), or the sheet of a one-sheet export.
+A file that does not fit the way chosen, or that Cells does not read, is
+refused with the reason, and the workbook stays as it was.
+
 The commands follow `datalayer decks`'; see [the command](docs/cli.md).
 `server`, `pdf` and `collage` need the interface built (`make build-app`), and
 `pdf` and `collage` the pdf extra (`pip install 'datalayer_cells[pdf]'`).
