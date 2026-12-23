@@ -18,7 +18,8 @@ requires-python = ">=3.11"
 # the Datalayer CLI, as datalayer_decks does; its Typer lists the commands
 # alphabetically (1.5.1), and its host (FastAPI, uvicorn) is `datalayer cells server`'s.
 # `server` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
-dependencies = ["datalayer_reactor[sandbox]>=1.5.5", "typer>=0.12"]
+# `server` gives its agent an MCP server: the file tools of its folder (reactor_mcp_server).
+dependencies = ["datalayer_reactor[sandbox]>=1.5.5", "reactor_mcp_server>=1.5.10", "typer>=0.12"]
 
 [project.optional-dependencies]
 # The live workbook over the collaboration document (loro-py) and the rooms' websocket.

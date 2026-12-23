@@ -21,7 +21,10 @@ import { createRoot } from 'react-dom/client';
 import './app.css';
 import App, { type CellsHostConfig } from './App';
 import { PrintPage } from './PrintPage';
-import { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+import {
+  readPageAgentMcpServer,
+  readPageAgentSandbox,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 
 /** What an extension installed beside the server may borrow: one React for the page, whose hooks work. */
 setReactorSharedModules({
@@ -43,7 +46,7 @@ function applyDefaultTheme(): void {
 
 /** Where the inference service is, as the server was started: asked first, because the reactor is built once. */
 async function hostConfig(): Promise<CellsHostConfig> {
-  let body: { ai_inference_url?: unknown; sandbox?: unknown };
+  let body: { ai_inference_url?: unknown; sandbox?: unknown; mcp_server?: unknown };
   try {
     const response = await fetch('/config', {
       headers: { Accept: 'application/json' },
@@ -59,6 +62,9 @@ async function hostConfig(): Promise<CellsHostConfig> {
     // The agent's code sandbox, which `cells server` runs: a description this
     // page cannot read fails here, said, rather than leaving the agent without it.
     sandbox: readPageAgentSandbox(body.sandbox),
+    // The agent's MCP server, which `cells server` serves at /mcp: the file
+    // tools of its folder. A description this page cannot read fails here.
+    mcpServer: readPageAgentMcpServer(body.mcp_server),
   };
 }
 

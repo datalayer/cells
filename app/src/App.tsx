@@ -26,6 +26,7 @@
 
 import {
   PageAgentPlugin,
+  type PageAgentMcpServer,
   type PageAgentSandbox,
 } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 import type { CellsWorkbook } from '@datalayer/cells';
@@ -66,6 +67,8 @@ export interface CellsHostConfig {
   readonly aiInferenceUrl?: string;
   /** The code sandbox `cells server` runs for the agent: a Jupyter kernel in the folder it started in. */
   readonly sandbox?: PageAgentSandbox;
+  /** The MCP server `cells server` serves the agent at `/mcp`: the file tools of its folder. */
+  readonly mcpServer?: PageAgentMcpServer;
 }
 
 /**
@@ -90,6 +93,7 @@ const createReactor = (config: CellsHostConfig) =>
       agent: CELLS_AGENT,
       inferenceUrl: config.aiInferenceUrl,
       sandbox: config.sandbox,
+      mcpServer: config.mcpServer,
     }),
     // The reader's Datalayer spaces, under the workbooks: a tree or a list of
     // what each holds, and a spreadsheet of a space opened here — saved back

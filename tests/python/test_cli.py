@@ -185,7 +185,15 @@ def test_server_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypa
         "ai_inference_url": ANY,
         # The agent's code sandbox, in the folder `server` ran in.
         "sandbox": {"url": "/sandbox", "variant": "jupyter-server", "root": str(tmp_path.resolve()), "tools": ["execute_code"]},
+        # And its MCP server, with the file tools of the same folder.
+        "mcp_server": {
+            "url": "/mcp",
+            "name": "datalayer-cells",
+            "toolsets": ["files"],
+            "tools": ["list_files", "read_file", "write_file"],
+        },
     }
+    assert "The agent's MCP server: http://127.0.0.1:8798/mcp" in result.output
     assert captured["options"]["port"] == 8798
 
 

@@ -21,6 +21,7 @@ from reactor import PluginPlatform, create_reactor_host, find_ui, mount_reactor_
 from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 
 from .api import build_cells_router
+from .mcp import include_mcp_server
 from .storage import WorkbookStore
 
 #: This application's UI directory, under ``share/datalayer/reactor/apps``.
@@ -43,6 +44,7 @@ def create_app(
     opened: Mapping[str, Path] | None = None,
     ai_inference_url: str | None = None,
     sandbox: LocalCodeSandbox | None = None,
+    files_root: str | os.PathLike[str] | None = None,
 ) -> FastAPI:
     """The API under ``/cells``, ``/config`` for the interface, the UI at ``/``.
 
@@ -52,6 +54,10 @@ def create_app(
     ``ai_inference_url`` is where the interface's agent reaches its model
     (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
     answered at ``GET /config``.
+
+    ``files_root`` is the folder the agent's MCP server works in
+    (:mod:`datalayer_cells.mcp`, at ``/mcp``): ``server`` gives the folder it
+    runs in, as it gives the code sandbox. Without it, no MCP server.
     """
     platform = PluginPlatform(extension_group="datalayer.cells.extensions")
     app = create_reactor_host(platform, title="Datalayer Cells", discover=False)
@@ -62,6 +68,8 @@ def create_app(
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
         # The agent's code sandbox, started by `server` before it listens.
         "sandbox": sandbox.describe() if sandbox is not None else None,
+        # The agent's MCP server, at `/mcp`: the file tools of `files_root`.
+        "mcp_server": include_mcp_server(app, Path(files_root)) if files_root is not None else None,
     }
 
     @app.get("/config", tags=["cells"])
