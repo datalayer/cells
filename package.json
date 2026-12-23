@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/cells",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/cells.git"
@@ -142,7 +142,7 @@
   "peerDependencies": {
     "@datalayer/jupyter-react": "^2.0.21",
     "@datalayer/lexical-loro": "^1.0.8",
-    "@datalayer/primer-addons": "^1.0.63",
+    "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/reactor": "^1.5.5",
     "@jupyter/ydoc": "^4.1.1",
     "@jupyterlab/cells": "^4.0.0",
@@ -158,11 +158,11 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
-    "@datalayer/agent-runtimes": "^1.13.86",
+    "@datalayer/agent-runtimes": "^1.13.87",
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.21",
     "@datalayer/lexical-loro": "^1.0.8",
-    "@datalayer/primer-addons": "^1.0.63",
+    "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/reactor": "^1.5.5",
     "@datalayer/reactor-commands": "^1.5.5",
     "@datalayer/reactor-shell": "^1.5.5",

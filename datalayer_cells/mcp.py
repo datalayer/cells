@@ -1,4 +1,4 @@
-# Copyright (c) 2021-Present Datalayer, Inc.
+# Copyright (c) 2022-2026 Datalayer, Inc.
 #
 # MIT License
 
