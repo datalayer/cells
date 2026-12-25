@@ -9,6 +9,10 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.13
+
+- The release of 1.0.12 did not publish (the file helpers had no entry in the React parity map); 1.0.13 is its content.
+
 ## 1.0.12
 
 ### Changed
