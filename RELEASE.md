@@ -28,7 +28,7 @@ make bump-major    # 1.0.3 -> 2.0.0
 
 1. `make bump-patch` (or minor, major), commit, and push (or open a pull
    request). CI (`ci.yaml`) lints, type-checks, builds and tests the
-   TypeScript package, tests the Python package on 3.10, 3.12 and 3.13, and
+   TypeScript package, tests the Python package on 3.11, 3.12 and 3.13, and
    builds its wheel.
 
 1. Once CI is green, tag that commit and push the tag:

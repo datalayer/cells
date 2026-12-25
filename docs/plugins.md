@@ -293,6 +293,87 @@ export const wordCount = {
 };
 ```
 
+## The shell's points: `@datalayer/cells/plugin`
+
+The points above are the grid's. The shell plugin (`CellsPlugin`, what
+`cellsShellPlugins()` installs: the workbook list, the open workbook and its
+bar) opens two more, for a host with several workbooks.
+
+### `workbookAction` — `WorkbookAction`
+
+`datalayer.cells.workbookAction` (`WorkbookActions`) holds the entries of the
+bar above the open workbook. The bar has no button of its own: it draws what
+is contributed, in `order`. `CellsWorkbookBarPlugin` contributes *Export*,
+*Import* and *Make a copy*; with it off, they are gone, from the bar and
+from the palette.
+
+An entry names a Reactor command by id. The command gives the entry its
+name, its description (in a menu) and its octicon (`download`, `upload` or
+`copy`), and says whether it can run now (`isEnabled`): an entry whose
+command cannot run is drawn disabled, never hidden. The command acts on the
+open workbook (`getWorkbooksState().open`, `openWorkbookModel()`), so it runs
+the same from the bar, from a palette and from an agent.
+
+| Field | |
+| --- | --- |
+| `command` | the id of the Reactor command to run |
+| `menu` | the split button it is in, by its name (`Export`): the first entry in `order` is what the button runs, the others are its menu; without one, the entry is a button of its own |
+| `label` | what the entry reads, in place of the command's name |
+| `primary` | a button of its own in the accent colour |
+| `side` | `start` or `end` (the default) of the bar |
+| `file` | `{ accept, label }`: the bar asks for a file first, and hands the command `{ file: { name, text } }` |
+| `shown` | `(workbook) => boolean`, with `{ id, model, example }`: whether the entry is in this workbook's bar |
+
+What the command answers is said under the bar when it carries a `message`
+(`{ ok: true, message }`, a `WorkbookActionResult`); what it throws is said
+there as an error.
+
+```ts
+import { contribution, definePlugin } from '@datalayer/reactor';
+import { WorkbookActions, getWorkbooksState, openWorkbookModel } from '@datalayer/cells/plugin';
+
+export const ReviewPlugin = definePlugin({
+  name: '@acme/review',
+  commands: [
+    {
+      id: 'acme.review.send',
+      name: 'Send for review',
+      description: 'Hand the open workbook to its reviewer',
+      execute: async () => {
+        const workbook = openWorkbookModel()!.toJSON();
+        await send(getWorkbooksState().open!, workbook);
+        return { ok: true, message: 'Sent for review.' };
+      },
+    },
+    {
+      id: 'acme.review.exportPdf',
+      name: 'Export as PDF',
+      description: 'Every sheet on a page',
+      octicon: 'download',
+      execute: () => print(openWorkbookModel()!),
+    },
+  ],
+  contributes: [
+    // A button of its own, before Export.
+    contribution(WorkbookActions, { command: 'acme.review.send' }, { id: 'send', order: 15 }),
+    // One more entry in the Export menu, after the bar's own (20 and 21).
+    contribution(
+      WorkbookActions,
+      { command: 'acme.review.exportPdf', menu: 'Export' },
+      { id: 'export-pdf', order: 25 },
+    ),
+  ],
+});
+```
+
+Install it beside the shell's plugins:
+`buildReactorFromPlugins([...cellsShellPlugins(), ReviewPlugin])`.
+
+### `catalog` — `WorkbookEntry`
+
+`datalayer.cells.catalog` (`WorkbookCatalog`): workbooks a plugin hands in,
+listed while the plugin is on.
+
 ## From React
 
 `useContributions(point)` lists a point's contributions with their plugins,

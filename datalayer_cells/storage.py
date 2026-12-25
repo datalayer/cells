@@ -2,19 +2,19 @@
 #
 # MIT License
 
-"""Where workbooks live on disk: one ``.cells.json`` file per workbook, in one directory.
+"""Where workbooks live on disk: one ``.cells`` file per workbook, in one directory.
 
-The store of ``datalayer cells serve``, ``ls``, ``show`` and ``delete``, as
+The store of ``datalayer cells server``, ``ls``, ``show`` and ``delete``, as
 ``datalayer_decks``' DeckStore is the decks': a file named after the
 workbook, in a directory the operator can back up, version and read with
 ``cat``, and that every other ``datalayer cells`` command opens as it opens
 any workbook file.
 
 Addresses follow the decks': a workbook of a collection is
-``collection/slug.cells.json``, a standalone one ``slug.cells.json``. The id
+``collection/slug.cells``, a standalone one ``slug.cells``. The id
 the API speaks is the address without the extension.
 
-A workbook opened from elsewhere (``datalayer cells serve budget.cells.json``)
+A workbook opened from elsewhere (``datalayer cells server budget.cells``)
 joins the store under an id of its own (``opened``) and stays where it is:
 the interface's saves write that file, not a copy.
 """
@@ -33,8 +33,11 @@ from .format import validate_workbook
 #: Where workbooks are kept when nothing says otherwise.
 DEFAULT_CELLS_DIR = Path("~/.datalayer/cells")
 
-#: A stored workbook's extension: the store's files are workbooks as any other.
-SUFFIX = ".cells.json"
+#: A workbook file's extension, in the store and anywhere else: the only one read or written.
+SUFFIX = ".cells"
+
+#: What workbook files were named before ``.cells``: only ``migrate_store`` knows it.
+LEGACY_SUFFIX = ".cells.json"
 
 _SEGMENT = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
@@ -79,11 +82,39 @@ def split_id(identifier: str) -> tuple[str, str]:
 
 
 def file_slug(path: Path) -> str:
-    """A filename as an address segment: ``Q3 Budget.cells.json`` → ``q3-budget``."""
+    """A filename as an address segment: ``Q3 Budget.cells`` → ``q3-budget``."""
     name = path.name
     stem = name[: -len(SUFFIX)] if name.endswith(SUFFIX) else path.stem
     slug = re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-._")
     return (slug or "workbook")[:64]
+
+
+def migrate_store(directory: Path | str | None = None, dry_run: bool = False) -> list[tuple[Path, Path]]:
+    """Rename every ``*.cells.json`` of a directory (and its collections) to ``*.cells``.
+
+    The content is not touched. Run again, it finds nothing left to rename.
+    A file whose ``.cells`` name is taken raises ``FileExistsError`` before
+    anything is renamed: nothing is overwritten, and nothing is half done.
+    Returns the renames, old path then new, in the order made.
+    """
+    chosen = directory or os.environ.get("DATALAYER_CELLS_DIR")
+    root = Path(chosen).expanduser() if chosen else DEFAULT_CELLS_DIR.expanduser()
+    if not root.is_dir():
+        return []
+    renames = [
+        (path, path.with_name(path.name[: -len(LEGACY_SUFFIX)] + SUFFIX))
+        for path in sorted(root.rglob(f"*{LEGACY_SUFFIX}"))
+        if path.is_file()
+    ]
+    taken = [target for _, target in renames if target.exists()]
+    if taken:
+        raise FileExistsError(
+            "Already there, beside the file to rename: " + ", ".join(str(target) for target in taken)
+        )
+    if not dry_run:
+        for path, target in renames:
+            path.rename(target)
+    return renames
 
 
 class WorkbookStore:

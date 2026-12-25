@@ -8,18 +8,18 @@
  * The Docusaurus plugin: Datalayer Cells in a documentation site.
  *
  * A page shows a live sheet with the `<Cells>` theme component, from a
- * workbook written as data in a `.cells.json` file the page imports, or from
- * a `.cells.json` or `.csv` file the site serves:
+ * workbook written as data in a `.cells` file the page imports, or from
+ * a `.cells` or `.csv` file the site serves:
  *
  * ```mdx
  * import Cells from '@theme/Cells';
- * import budget from '@site/cells/budget.cells.json';
+ * import budget from '@site/cells/budget.cells';
  *
  * <Cells data={budget} height={240} />
  * <Cells src="/data/sales.csv" />
  * ```
  *
- * The plugin checks every `.cells.json` and `.csv` under `cellsDir` when the
+ * The plugin checks every `.cells` and `.csv` under `cellsDir` when the
  * site builds (and again when one changes under `docusaurus start`), with
  * the grid's own loader and parser, so a sheet that cannot be shown stops the
  * build rather than reaching a reader. It keeps the grid out of the server
@@ -158,7 +158,7 @@ export default function cellsPlugin(context: LoadContext, options: CellsPluginOp
     },
 
     getPathsToWatch() {
-      return [path.join(cellsDir, '**', '*.cells.json'), path.join(cellsDir, '**', '*.csv')];
+      return [path.join(cellsDir, '**', '*.cells'), path.join(cellsDir, '**', '*.csv')];
     },
 
     async loadContent() {
@@ -200,6 +200,11 @@ export default function cellsPlugin(context: LoadContext, options: CellsPluginOp
         },
         module: {
           rules: [
+            {
+              // A workbook file is JSON under its own extension: a page imports it as data.
+              test: /\.cells$/,
+              type: 'json',
+            },
             {
               // Packages compiled by `tsc` import their siblings without a
               // file extension, which webpack refuses in an ES module.

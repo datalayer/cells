@@ -56,7 +56,7 @@ by the hosts that use those entries.
 
 `SpreadsheetEditor` puts the grid, the toolbar, the formula bar, the sheet
 tabs, a status bar (sum, average and count of the selection; zoom) and a file
-menu (open an .xlsx or a workbook's .json; download as .xlsx, .csv or .json)
+menu (open an .xlsx or a workbook's .cells file; download as .xlsx, .csv or .cells)
 in one component. It needs no backend:
 
 ```tsx
@@ -85,6 +85,26 @@ import { SpreadsheetEditor, localStorageWorkbookStore } from '@datalayer/cells/e
 
 The editor fills its parent, which must have a height (or pass `height`).
 
+It assumes nothing about its host: no router, no sign-in, no server. A host
+that holds a workbook as a file (an IDE's webview, a desktop app) reads and
+writes its text with the helpers of the same entry:
+
+```tsx
+import { SpreadsheetEditor, parseCellsFile, serializeCellsFile } from '@datalayer/cells/editor';
+
+<SpreadsheetEditor
+  defaultValue={parseCellsFile(text)}                       // the .cells file's text in
+  onChange={(model) => host.changed(serializeCellsFile(model.toJSON()))}   // every change out
+  onSave={(workbook) => host.write(serializeCellsFile(workbook))}
+  files={false}
+/>;
+```
+
+A workbook file is `<name>.cells`: the workbook's JSON ([format](docs/format.md)).
+`parseCellsFile` refuses a text that is not one, with the reason. When the
+file changes under the editor, `ref.current.model().replaceData(parseCellsFile(text))`
+shows it, and `ref.current.markSaved()` says the screen is what the file holds.
+
 Cells is built on [Reactor](https://github.com/datalayer/reactor): every
 extension point is a `datalayer.cells.*` contribution point, and the built-in
 features are plugins contributing through the same points. [docs/plugins.md](docs/plugins.md)
@@ -111,27 +131,61 @@ validation, for agents and scripts, and adds the `datalayer cells` command
 ```python
 from datalayer_cells import Workbook
 
-wb = Workbook.load("budget.cells.json")
+wb = Workbook.load("budget.cells")
 wb.read("Summary!A1:C4")            # rows of values
 wb.write("B2", [[12, "=B1*2"]])     # formulas are kept as typed
-wb.save("budget.cells.json")
+wb.save("budget.cells")
 ```
 
 ```bash
-datalayer cells serve budget.cells.json       # the interface, saving into the file
-datalayer cells pdf budget.cells.json         # the print view: budget.pdf
-datalayer cells collage budget.cells.json     # every sheet on one page, PNG and PDF
-datalayer cells new budget.cells.json         # a table and its chart to start from (or `new q3/budget` in the store)
+datalayer cells server budget.cells           # the interface, saving into the file
+datalayer cells pdf budget.cells              # the print view: budget.pdf
+datalayer cells collage budget.cells          # every sheet on one page, PNG and PDF
+datalayer cells new budget.cells              # a table and its chart to start from (or `new q3/budget` in the store)
 datalayer cells ls                            # the store (~/.datalayer/cells)
-datalayer cells show budget.cells.json
-datalayer cells get budget.cells.json 'Summary!A1:C4'
-datalayer cells set budget.cells.json B2 12 '=B1*2'
-datalayer cells export budget.cells.json --format csv
-datalayer cells charts ls budget.cells.json
+datalayer cells show budget.cells
+datalayer cells get budget.cells 'Summary!A1:C4'
+datalayer cells set budget.cells B2 12 '=B1*2'
+datalayer cells export budget.cells --format csv
+datalayer cells charts ls budget.cells
 ```
 
+`cells server` also shows the reader's Datalayer spaces in its sidebar
+(the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`):
+once signed in, browse them as a tree or a list and open a spreadsheet; the
+plugin contributes the opener for `spreadsheet` artifacts, and each change is
+saved back to the space. Removing it from the list leaves the space as it is.
+
+*New workbook* in `cells server` asks for a name and what to start from: the
+starter (the table and chart `cells new` writes), or a copy of an example: a
+monthly budget, a sales pipeline with a table ready to chart, a project
+tracker. The examples stay as they are. In a shell of your own, hand
+`CellsPlugin` its `examples` (`CELLS_EXAMPLE_WORKBOOKS`, or your own) and
+render its `root` slot, where the dialog mounts; the create command takes an
+optional `example` id too.
+
+The examples are listed under *Examples* in the sidebar too: one opened there
+is shown as itself, read-only (no typing, formatting, sheet changes or import,
+and the agent's writing tools are refused); *Make a copy* starts a workbook
+from it to edit.
+
+Every open workbook has *Export* and *Import* above its grid. *Export*
+downloads the workbook as its file (`<id>.cells`, the JSON the store keeps
+and `datalayer cells` opens); its menu downloads the sheet shown alone as
+YAML (`<id>-<sheet>.sheet.yaml`). *Import* reads a `.cells`, YAML or JSON
+file in place of the whole workbook; its menu adds
+the sheets of a workbook file after the workbook's own (a clashing name gets
+` 2`, its formulas and charts following), or the sheet of a one-sheet export.
+A file that does not fit the way chosen, or that Cells does not read, is
+refused with the reason, and the workbook stays as it was.
+
+The bar's buttons are Reactor commands contributed to the
+`datalayer.cells.workbookAction` point by `CellsWorkbookBarPlugin`: another
+plugin adds its own button, or an entry to *Export* or *Import*, the same way
+([docs/plugins.md](docs/plugins.md#workbookaction--workbookaction)).
+
 The commands follow `datalayer decks`'; see [the command](docs/cli.md).
-`serve`, `pdf` and `collage` need the interface built (`make build-app`), and
+`server`, `pdf` and `collage` need the interface built (`make build-app`), and
 `pdf` and `collage` the pdf extra (`pip install 'datalayer_cells[pdf]'`).
 
 ## Examples

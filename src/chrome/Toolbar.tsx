@@ -189,7 +189,8 @@ function Swatch({ color }: { color: string | undefined }) {
         borderRadius: 3,
         border: '1px solid var(--borderColor-default, #d0d7de)',
         background:
-          color ?? 'linear-gradient(to top right, transparent 46%, #cf222e 46% 54%, transparent 54%)',
+          color ??
+          'linear-gradient(to top right, transparent 46%, #cf222e 46% 54%, transparent 54%)',
       }}
     />
   );
@@ -230,7 +231,11 @@ function ColorMenu(props: {
         </ActionMenu.Anchor>
         <ActionMenu.Overlay width="small">
           <ActionList selectionVariant="single" aria-label={props.label}>
-            <ActionList.Item selected={!props.current} onSelect={() => set(undefined)} data-color="">
+            <ActionList.Item
+              selected={!props.current}
+              onSelect={() => set(undefined)}
+              data-color=""
+            >
               <ActionList.LeadingVisual>
                 <Swatch color={undefined} />
               </ActionList.LeadingVisual>
@@ -275,7 +280,11 @@ function FunctionMenu() {
         <ActionMenu.Overlay width="small">
           <ActionList aria-label="Functions">
             {TOOLBAR_FUNCTIONS.map(([name, does]) => (
-              <ActionList.Item key={name} onSelect={() => model.startEdit(undefined, `=${name}(`)} data-function={name}>
+              <ActionList.Item
+                key={name}
+                onSelect={() => model.startEdit(undefined, `=${name}(`)}
+                data-function={name}
+              >
                 {name}
                 <ActionList.Description variant="block">{does}</ActionList.Description>
               </ActionList.Item>
@@ -398,7 +407,12 @@ export function Toolbar(props: ToolbarProps) {
         </div>
       ))}
       {props.colors !== false && (
-        <div role="group" aria-label="colours" data-cells-toolbar-group="colours" style={{ display: 'flex', gap: 2 }}>
+        <div
+          role="group"
+          aria-label="colours"
+          data-cells-toolbar-group="colours"
+          style={{ display: 'flex', gap: 2 }}
+        >
           <ColorMenu
             property="color"
             label="Text colour"

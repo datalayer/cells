@@ -29,7 +29,7 @@ def test_round_trips_the_corpus_unchanged(path: Path, tmp_path: Path):
     data = json.loads(path.read_text(encoding="utf-8"))
     wb = Workbook(data)
     assert wb.to_json() == data
-    out = tmp_path / "copy.cells.json"
+    out = tmp_path / "copy.cells"
     wb.save(out)
     assert Workbook.load(out).to_json() == data
 

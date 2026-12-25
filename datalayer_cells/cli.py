@@ -9,19 +9,19 @@ installed beside the Datalayer CLI, the ``cells`` group joins the
 ``datalayer`` command through the ``datalayer.cli`` entry point; on its own,
 ``cells`` runs it. The commands follow ``datalayer decks``'.
 
-    datalayer cells serve                              # the API and the interface, one origin
-    datalayer cells serve budget.cells.json            # open one workbook, saved in place
-    datalayer cells pdf budget.cells.json              # its print view saved as budget.pdf
-    datalayer cells collage budget.cells.json          # every sheet on one page: PNG and PDF
+    datalayer cells server                              # the API and the interface, one origin
+    datalayer cells server budget.cells            # open one workbook, saved in place
+    datalayer cells pdf budget.cells              # its print view saved as budget.pdf
+    datalayer cells collage budget.cells          # every sheet on one page: PNG and PDF
     datalayer cells ls                                 # what the store holds
-    datalayer cells new budget.cells.json --sheet Summary --sheet Data  # a table and its chart
+    datalayer cells new budget.cells --sheet Summary --sheet Data  # a table and its chart
     datalayer cells new q3/budget                      # a table and its chart, in the store
-    datalayer cells show budget.cells.json             # the sheets and their used ranges
+    datalayer cells show budget.cells             # the sheets and their used ranges
     datalayer cells delete <id>
-    datalayer cells get budget.cells.json 'Summary!A1:C4'
-    datalayer cells set budget.cells.json B2 12 '=B1*2'
-    datalayer cells export budget.cells.json --sheet Summary --format csv
-    datalayer cells charts ls budget.cells.json
+    datalayer cells get budget.cells 'Summary!A1:C4'
+    datalayer cells set budget.cells B2 12 '=B1*2'
+    datalayer cells export budget.cells --sheet Summary --format csv
+    datalayer cells charts ls budget.cells
 
 Every command that takes a workbook takes a file or the id of a workbook in
 the store (``~/.datalayer/cells``, ``$DATALAYER_CELLS_DIR`` or
@@ -38,9 +38,9 @@ import socket
 import threading
 import time
 import webbrowser
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Iterator, List, Optional
+from typing import TYPE_CHECKING, Any, Iterator, List, Optional
 from urllib.parse import quote, urlencode
 
 import typer
@@ -48,13 +48,25 @@ from reactor import PluginManifest
 from reactor.cli import Typer
 
 from .__version__ import __version__
+
+if TYPE_CHECKING:
+    from rich.console import Console
 from .format import FormatError
-from .storage import InvalidWorkbookId, WorkbookNotFound, WorkbookStore, file_slug, split_id
+from .storage import (
+    LEGACY_SUFFIX,
+    SUFFIX,
+    InvalidWorkbookId,
+    WorkbookNotFound,
+    WorkbookStore,
+    file_slug,
+    migrate_store,
+    split_id,
+)
 from .workbook import Workbook, check_sheet_name, column_letters, parse_input
 
 app = Typer(
     name="cells",
-    help="Serve, read, write and print Datalayer Cells workbooks (.cells.json).",
+    help="Serve, read, write and print Datalayer Cells workbooks (.cells).",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -73,9 +85,15 @@ def _fail(message: str) -> typer.Exit:
 
 
 def _resolve(workbook: str, cells_dir: Optional[Path]) -> tuple[Path, Optional[str]]:
-    """A file (``budget.cells.json``) or a store id (``q3/budget``): its path, and its id if stored."""
+    """A file (``budget.cells``) or a store id (``q3/budget``): its path, and its id if stored."""
     path = Path(workbook).expanduser()
-    if path.is_file():
+    if path.name.endswith(LEGACY_SUFFIX):
+        raise _fail(
+            f"{path} is not a workbook file: a workbook is a {SUFFIX} file "
+            f"(`datalayer cells migrate` renames the {LEGACY_SUFFIX} files of the store)."
+        )
+    # A file is a workbook by its extension: any other name is a store id.
+    if path.name.endswith(SUFFIX) and path.is_file():
         return path.resolve(), None
     try:
         return WorkbookStore(cells_dir).path(workbook), workbook.strip("/")
@@ -116,8 +134,68 @@ def _summary(data: dict[str, Any]) -> list[str]:
 # ── The store and the interface ───────────────────────────────────────────
 
 
+#: The animated character beside the waiting line (one of rich's spinners).
+WAITING_SPINNER = "runner"
+
+
+def starting_jupyter_message(folder: Path) -> str:
+    """The line shown while Jupyter starts, naming the folder its kernel runs in."""
+    return f"Starting Jupyter in {folder}…"
+
+
+@contextmanager
+def waiting_for_jupyter(folder: Path, console: Optional["Console"] = None) -> Iterator[None]:
+    """Show that Jupyter is starting until the block ends.
+
+    On a terminal, an animated character runs beside the line, which is
+    cleared once Jupyter answers (or fails); elsewhere (a pipe, a log, CI)
+    the line is printed once, plain.
+    """
+    from rich.console import Console
+
+    console = console or Console(stderr=True)
+    message = starting_jupyter_message(folder)
+    if not console.is_terminal:
+        console.print(message, highlight=False, markup=False, soft_wrap=True)
+        yield
+        return
+    with console.status(message, spinner=WAITING_SPINNER):
+        yield
+
+
+@contextmanager
+def _serving_sandbox(host: str) -> Iterator[Any]:
+    """The agent's code sandbox for as long as the command serves, its start waited for.
+
+    ``reactor.sandbox.serving_sandbox`` with :func:`waiting_for_jupyter`
+    around the start only: the sandbox's ready line is printed once the
+    waiting line is cleared, since a line printed while the animation runs
+    is erased with it. Jupyter that does not answer within reactor's
+    ``STARTUP_TIMEOUT`` ends the command with the reason (exit code 1), as
+    does an interface refused a sandbox (then without the waiting line).
+    """
+    from reactor.sandbox import SANDBOX_TOOLS, SandboxUnavailable, is_loopback, start_local_sandbox
+
+    folder = Path.cwd().resolve()
+    try:
+        with waiting_for_jupyter(folder) if is_loopback(host) else nullcontext():
+            sandbox = start_local_sandbox(folder, host=host)
+    except SandboxUnavailable as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from error
+    typer.secho(
+        f"The agent's code sandbox: a Jupyter kernel in {sandbox.root} (tools: {', '.join(SANDBOX_TOOLS)})",
+        fg=typer.colors.GREEN,
+        err=True,
+    )
+    try:
+        yield sandbox
+    finally:
+        sandbox.stop()
+
+
 @app.command()
-def serve(
+def server(
     workbook: Optional[str] = typer.Argument(None, help="A workbook file or stored id to open."),
     port: int = typer.Option(DEFAULT_PORT, help="Port to listen on."),
     host: str = typer.Option("127.0.0.1", help="Interface to bind."),
@@ -129,8 +207,12 @@ def serve(
     """Serve the workbooks API and the Cells interface, optionally opening one workbook.
 
     A workbook file opened here stays where it is: the interface saves into it.
+    The agent beside the workbooks gets a code sandbox: a Jupyter kernel on
+    this machine, working in the folder the command runs in; and an MCP
+    server at /mcp whose tools list, read and write the files of that folder.
     """
     from reactor.host import run_reactor_host
+    from reactor_mcp_server import local_mcp_line
 
     from .host import create_app, ui_directory
 
@@ -155,16 +237,22 @@ def serve(
         if stored is None:
             opened[identifier] = path
 
-    application = create_app(with_ui=ui, cells_dir=cells_dir, opened=opened)
     url = f"http://{host}:{port}/" + (f"cells/{identifier}" if identifier else "")
-    typer.secho(f"Datalayer Cells on {url}", fg=typer.colors.GREEN, err=True)
-    if open_browser and ui:
-        # Best effort: a headless machine simply has no browser to open.
-        try:
-            webbrowser.open(url)
-        except Exception:  # noqa: BLE001
-            pass
-    run_reactor_host(application, host=host, port=port, reload=reload)
+    # Before the host listens: a sandbox that cannot start ends the command.
+    with _serving_sandbox(host) as sandbox:
+        # The agent's MCP server works in the sandbox's folder: loopback only, as it.
+        application = create_app(
+            with_ui=ui, cells_dir=cells_dir, opened=opened, sandbox=sandbox, files_root=sandbox.root
+        )
+        typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
+        typer.secho(f"Datalayer Cells on {url}", fg=typer.colors.GREEN, err=True)
+        if open_browser and ui:
+            # Best effort: a headless machine simply has no browser to open.
+            try:
+                webbrowser.open(url)
+            except Exception:  # noqa: BLE001
+                pass
+        run_reactor_host(application, host=host, port=port, reload=reload)
 
 
 @app.command("ls")
@@ -181,7 +269,7 @@ def list_workbooks(
     if not records:
         typer.echo(
             f"No workbooks in {store.directory}. Make one with `datalayer cells new`, "
-            "save one from `datalayer cells serve`, or have an agent write one."
+            "save one from `datalayer cells server`, or have an agent write one."
         )
         return
     from rich.console import Console
@@ -230,7 +318,7 @@ def new(
     workbook: str = typer.Argument(
         ...,
         help=(
-            "The workbook to create: a file (a name ending in .json, budget.cells.json) "
+            "The workbook to create: a file (a name ending in .cells, budget.cells) "
             "or an id in the store, `collection/slug` or `slug`."
         ),
     ),
@@ -253,7 +341,7 @@ def new(
             created.add_sheet(name)
     except ValueError as error:
         raise _fail(str(error)) from error
-    if workbook.endswith(".json"):
+    if workbook.endswith(SUFFIX):
         path = Path(workbook).expanduser().resolve()
         if path.exists():
             raise _fail(f"There is a file {path} already.")
@@ -268,7 +356,7 @@ def new(
     except InvalidWorkbookId:
         raise _fail(
             f"{workbook} is not a store id (lowercase letters, digits, '.', '_' and '-', "
-            "`collection/slug` or `slug`), nor a file name ending in .json."
+            "`collection/slug` or `slug`), nor a file name ending in .cells."
         ) from None
     except WorkbookNotFound:
         pass
@@ -315,6 +403,27 @@ def delete(
 # ── The print view: pdf and collage ───────────────────────────────────────
 
 
+@app.command()
+def migrate(
+    cells_dir: Optional[Path] = _CELLS_DIR_OPTION,
+    dry_run: bool = typer.Option(False, "--dry-run", help="Say what would be renamed, and rename nothing."),
+) -> None:
+    """Rename the store's .cells.json files to .cells: the content is not touched.
+
+    Every workbook of the store and of its collections. Run again, it finds
+    nothing to rename. A file whose .cells name is taken already stops the
+    command before anything is renamed.
+    """
+    try:
+        renames = migrate_store(cells_dir, dry_run=dry_run)
+    except FileExistsError as error:
+        raise _fail(f"Nothing was renamed. {error}") from error
+    for path, target in renames:
+        typer.echo(f"{path} -> {target.name}")
+    done = "would be renamed" if dry_run else "renamed"
+    typer.echo(f"{len(renames)} workbook{'' if len(renames) == 1 else 's'} {done}.")
+
+
 def _print_query(sheet: Optional[str], theme: Optional[str], mode: Optional[str]) -> str:
     """The print view's query: the sheet (every sheet when none), the theme and colour mode."""
     chosen = {"sheet": sheet, "theme": theme, "mode": mode or "light"}
@@ -322,9 +431,9 @@ def _print_query(sheet: Optional[str], theme: Optional[str], mode: Optional[str]
 
 
 def _stem(path: Path) -> Path:
-    """``budget.cells.json`` → ``budget``, beside it."""
+    """``budget.cells`` → ``budget``, beside it."""
     name = path.name
-    return path.with_name(name[: -len(".cells.json")] if name.endswith(".cells.json") else path.stem)
+    return path.with_name(name[: -len(SUFFIX)] if name.endswith(SUFFIX) else path.stem)
 
 
 def _pdf_pages(path: Path) -> int:
@@ -656,7 +765,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 )
 #: The commands `cells about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
-    ("datalayer cells serve [WORKBOOK]", "the Cells interface in your browser"),
+    ("datalayer cells server [WORKBOOK]", "the Cells interface in your browser"),
     ("datalayer cells new WORKBOOK", "a workbook with a table and its chart"),
     ("datalayer cells get | set WORKBOOK REF", "read or write a range"),
     ("datalayer cells pdf WORKBOOK", "the print view as a PDF"),
@@ -720,7 +829,7 @@ manifest = PluginManifest(
     name="cells",
     version=__version__,
     description=(
-        "The `cells` command group: about, charts, collage, delete, export, get, ls, new, pdf, serve, set, show."
+        "The `cells` command group: about, charts, collage, delete, export, get, ls, new, pdf, server, set, show."
     ),
     emoji="🧮",
     author="Datalayer",

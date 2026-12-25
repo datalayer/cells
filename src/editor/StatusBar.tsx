@@ -21,7 +21,8 @@ export const ZOOM_STEPS: readonly number[] = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5,
 
 /** The next zoom step up or down from `zoom`, kept within the steps. */
 export function stepZoom(zoom: number, direction: 1 | -1): number {
-  if (direction > 0) return ZOOM_STEPS.find((z) => z > zoom + 1e-9) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  if (direction > 0)
+    return ZOOM_STEPS.find((z) => z > zoom + 1e-9) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
   return [...ZOOM_STEPS].reverse().find((z) => z < zoom - 1e-9) ?? ZOOM_STEPS[0];
 }
 

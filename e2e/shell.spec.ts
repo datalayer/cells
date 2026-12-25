@@ -41,8 +41,13 @@ test('a Reactor shell lists, opens and creates workbooks, and a shell plugin add
   await expect(page.getByRole('toolbar')).toBeVisible();
   await expect(page.getByRole('tablist')).toContainText('Prices');
 
-  // New: an empty workbook, opened; TWICE works there too (the shell's platform).
+  // New: the dialog asks for a name and what to start from; an empty sheet by
+  // default, opened; TWICE works there too (the shell's platform).
   await list.getByRole('button', { name: 'New workbook' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New workbook' });
+  await expect(dialog.getByRole('radio', { name: 'An empty sheet' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(list.getByRole('listitem')).toHaveCount(2);
   const fresh = page.getByRole('grid').first();
   const name = await fresh.getAttribute('aria-label');

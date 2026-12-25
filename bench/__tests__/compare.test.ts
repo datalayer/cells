@@ -25,11 +25,12 @@ describe('the bench comparison', () => {
   });
 
   it('a size growing over the threshold but under the floor is not a regression; over both, it is', () => {
-    const size = (value: number) => ({ figures: { 'bundle.chrome.kB': { value, unit: 'kB' } } });
+    // bundle.xlsx.kB holds no accepted growth: the base is the base.
+    const size = (value: number) => ({ figures: { 'bundle.xlsx.kB': { value, unit: 'kB' } } });
     expect(compare(size(4.7), size(5.58), budgets).ok).toBe(true);
     const { ok, failures } = compare(size(4.7), size(7.5), budgets);
     expect(ok).toBe(false);
-    expect(failures[0]).toMatch(/bundle\.chrome\.kB: 7\.5 kB regressed/);
+    expect(failures[0]).toMatch(/bundle\.xlsx\.kB: 7\.5 kB regressed/);
   });
 
   it('a growth the user accepted is measured from the accepted value; past it, a regression still is', () => {

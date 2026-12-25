@@ -23,9 +23,9 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 const CellsClient = lazy(() => import('@datalayer/cells-docusaurus/client'));
 
 export type CellsProps = {
-  /** A workbook as data: usually a `.cells.json` the page imports. */
+  /** A workbook as data: usually a `.cells` the page imports. */
   data?: unknown;
-  /** A `.cells.json` or `.csv` file the site serves (`/data/sales.csv`), read in the browser. Never with `data`. */
+  /** A `.cells` or `.csv` file the site serves (`/data/sales.csv`), read in the browser. Never with `data`. */
   src?: string;
   /** The sheet's height in CSS px; 320 when absent. */
   height?: number;

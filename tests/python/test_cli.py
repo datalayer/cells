@@ -8,17 +8,52 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import ANY
+
+import pytest
 
 from typer.testing import CliRunner
 
 from datalayer_cells import Workbook, __version__
 from datalayer_cells.cli import app, plugin
+from datalayer_cells.storage import WorkbookNotFound, WorkbookStore, migrate_store
 
 runner = CliRunner()
 
 
+class _Kernel:
+    """A stand-in for the Jupyter kernel `server` starts: nothing runs."""
+
+    stopped = 0
+
+    def start(self) -> None: ...
+
+    def stop(self) -> None:
+        _Kernel.stopped += 1
+
+    def run_code(self, code: str, timeout: float) -> object:
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            execution_ok=True, execution_error=None, code_error=None, interrupted=False,
+            success=True, stdout="", stderr="", results=[],
+        )
+
+
+def no_kernel(monkeypatch) -> None:
+    """``server`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
+    import reactor.sandbox as sandbox
+
+    real = sandbox.start_local_sandbox
+    monkeypatch.setattr(
+        sandbox,
+        "start_local_sandbox",
+        lambda root, *, host, factory=None: real(root, host=host, factory=lambda _root: _Kernel()),
+    )
+
+
 def book(tmp_path: Path) -> Path:
-    path = tmp_path / "budget.cells.json"
+    path = tmp_path / "budget.cells"
     Workbook.from_rows([["Item", "Cost"], ["Rent", 900], ["Food", 300]], name="Budget").save(path)
     return path
 
@@ -51,7 +86,7 @@ def test_export(tmp_path: Path):
 def test_refusals_exit_non_zero_with_a_sentence(tmp_path: Path):
     path = book(tmp_path)
     assert "No sheet 'Nope'" in runner.invoke(app, ["get", str(path), "Nope!A1"]).output
-    bad = tmp_path / "bad.cells.json"
+    bad = tmp_path / "bad.cells"
     bad.write_text('{"version": 2, "sheets": []}')
     result = runner.invoke(app, ["show", str(bad)])
     assert result.exit_code == 1
@@ -62,7 +97,7 @@ def test_refusals_exit_non_zero_with_a_sentence(tmp_path: Path):
 def test_version_and_the_plugin():
     about = runner.invoke(app, ["about"]).output
     assert __version__ in about
-    assert "Datalayer Cells" in about and "spreadsheet" in about and "cells serve" in about
+    assert "Datalayer Cells" in about and "spreadsheet" in about and "cells server" in about
     assert runner.invoke(app, ["version"]).exit_code != 0
     manifest, extension = plugin()
     assert manifest.name == "cells"
@@ -88,7 +123,7 @@ def test_ls_show_delete_over_the_store(tmp_path: Path):
     assert listed.exit_code == 0, listed.output
     row = next(line for line in listed.output.splitlines() if "q3/budget" in line)
     assert row.split()[:3] == ["q3/budget", "1", "Budget"]
-    assert "Location" in listed.output and str(store / "q3" / "budget.cells.json") in row
+    assert "Location" in listed.output and str(store / "q3" / "budget.cells") in row
     as_json = json.loads(runner.invoke(app, ["ls", "--cells-dir", str(store), "--json"]).output)
     assert as_json[0]["id"] == "q3/budget" and as_json[0]["workbook"]["sheets"][0]["name"] == "Budget"
     # `show` (and every command taking a workbook) reads a file or a stored id.
@@ -97,7 +132,7 @@ def test_ls_show_delete_over_the_store(tmp_path: Path):
     assert json.loads(runner.invoke(app, ["show", "q3/budget", "--cells-dir", str(store), "--json"]).output)["version"] == 1
     assert runner.invoke(app, ["get", "q3/budget", "B1", "--cells-dir", str(store)]).output.strip() == "900"
     assert runner.invoke(app, ["set", "q3/budget", "B1", "950", "--cells-dir", str(store)]).exit_code == 0
-    assert Workbook.load(store / "q3" / "budget.cells.json").read("B1") == [[950]]
+    assert Workbook.load(store / "q3" / "budget.cells").read("B1") == [[950]]
     missing = runner.invoke(app, ["show", "nope", "--cells-dir", str(store)])
     assert missing.exit_code == 1 and "no workbook file or stored workbook nope" in missing.output
     assert runner.invoke(app, ["delete", "nope", "--cells-dir", str(store), "--yes"]).exit_code == 1
@@ -111,11 +146,16 @@ def test_a_file_wins_over_a_stored_id(tmp_path: Path, monkeypatch):
     store = stored(tmp_path)
     monkeypatch.chdir(tmp_path)
     (tmp_path / "q3").mkdir()
+    # `q3/budget.cells` names a file here and is an id too (stored as q3/budget.cells.cells).
+    WorkbookStore(store).put("q3", "budget.cells", Workbook.from_rows([["stored"]], name="Stored").to_json())
+    Workbook.from_rows([["file"]], name="File").save(tmp_path / "q3" / "budget.cells")
+    assert runner.invoke(app, ["show", "q3/budget.cells", "--cells-dir", str(store)]).output.startswith("File\t")
+    # A file is a workbook by its extension: any other name is read as an id.
     Workbook.from_rows([["file"]], name="File").save(tmp_path / "q3" / "budget")
-    assert runner.invoke(app, ["show", "q3/budget", "--cells-dir", str(store)]).output.startswith("File\t")
+    assert runner.invoke(app, ["show", "q3/budget", "--cells-dir", str(store)]).output.startswith("Budget\t")
 
 
-def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypatch):
+def test_server_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypatch):
     from fastapi.testclient import TestClient
 
     path = book(tmp_path)
@@ -132,28 +172,109 @@ def test_serve_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypat
         captured["config"] = client.get("/config").json()
         captured["options"] = options
 
+    no_kernel(monkeypatch)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("reactor.host.run_reactor_host", run)
-    result = runner.invoke(app, ["serve", str(path), "--no-ui", "--no-open", "--cells-dir", str(tmp_path / "store")])
+    result = runner.invoke(app, ["server", str(path), "--no-ui", "--no-open", "--cells-dir", str(tmp_path / "store")])
     assert result.exit_code == 0, result.output
     assert "http://127.0.0.1:8798/cells/opened/budget" in result.output
+    # Off a terminal, the waiting line is printed once, before the address.
+    starting = result.output.index(f"Starting Jupyter in {tmp_path.resolve()}…")
+    # The sandbox's line comes once the waiting line is cleared, then the address.
+    ready = result.output.index("code sandbox: a Jupyter kernel in")
+    assert starting < ready < result.output.index("Datalayer Cells on")
     assert [r["id"] for r in captured["listed"]] == ["opened/budget"]
     assert captured["saved"].status_code == 200
     assert Workbook.load(path).read("A1") == [["Line"]]
     assert captured["refused"].status_code == 422
     assert captured["kept"].status_code == 400 and path.is_file()
-    assert captured["config"] == {"opened": ["opened/budget"]}
+    assert captured["config"] == {
+        "opened": ["opened/budget"],
+        "ai_inference_url": ANY,
+        # The agent's code sandbox, in the folder `server` ran in.
+        "sandbox": {"url": "/sandbox", "variant": "jupyter-server", "root": str(tmp_path.resolve()), "tools": ["execute_code"]},
+        # And its MCP server, with the file tools of the same folder.
+        "mcp_server": {
+            "url": "/mcp",
+            "name": "datalayer-cells",
+            "toolsets": ["files"],
+            "tools": ["list_files", "read_file", "write_file"],
+        },
+    }
+    assert "The agent's MCP server: http://127.0.0.1:8798/mcp" in result.output
     assert captured["options"]["port"] == 8798
 
 
-def test_serve_without_a_built_interface_serves_the_api(tmp_path: Path, monkeypatch):
+def test_server_without_a_built_interface_serves_the_api(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("datalayer_cells.host.ui_directory", lambda: None)
+    no_kernel(monkeypatch)
     monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
     opened: list = []
     monkeypatch.setattr("webbrowser.open", opened.append)
-    result = runner.invoke(app, ["serve", "--cells-dir", str(tmp_path)])
+    result = runner.invoke(app, ["server", "--cells-dir", str(tmp_path)])
     assert result.exit_code == 0, result.output
     assert "The interface has not been built" in result.output and opened == []
 
+
+
+def test_waiting_for_jupyter_prints_one_plain_line_off_a_terminal(tmp_path: Path):
+    import io
+
+    from rich.console import Console
+
+    from datalayer_cells.cli import waiting_for_jupyter
+
+    out = io.StringIO()
+    ran = []
+    with waiting_for_jupyter(tmp_path, console=Console(file=out, force_terminal=False)):
+        ran.append(True)
+    assert ran == [True]
+    assert out.getvalue() == f"Starting Jupyter in {tmp_path}…\n"
+
+
+def test_waiting_for_jupyter_animates_on_a_terminal_and_clears_once_ready(tmp_path: Path):
+    import io
+
+    from rich.console import Console
+
+    from datalayer_cells.cli import waiting_for_jupyter
+
+    out = io.StringIO()
+    console = Console(file=out, force_terminal=True, width=200)
+    with waiting_for_jupyter(tmp_path, console=console):
+        assert console._live_stack, "the spinner runs while Jupyter starts"
+    assert not console._live_stack
+    assert f"Starting Jupyter in {tmp_path}…" in out.getvalue()
+
+
+def test_server_stops_with_the_reason_when_jupyter_does_not_come_up(tmp_path: Path, monkeypatch):
+    import reactor.sandbox as sandbox
+
+    class _Late(_Kernel):
+        def start(self) -> None:
+            raise TimeoutError("Jupyter did not answer within 60s")
+
+    real = sandbox.start_local_sandbox
+    monkeypatch.setattr(
+        sandbox,
+        "start_local_sandbox",
+        lambda root, *, host, factory=None: real(root, host=host, factory=lambda _root: _Late()),
+    )
+    monkeypatch.chdir(tmp_path)
+    ran: list = []
+    monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: ran.append(options))
+    result = runner.invoke(app, ["server", "--no-ui", "--no-open", "--cells-dir", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "Starting Jupyter in" in result.output
+    assert "did not answer within 60s" in result.output and ran == []
+
+
+def test_server_on_a_reachable_interface_is_refused_a_sandbox(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
+    result = runner.invoke(app, ["server", "--no-ui", "--no-open", "--host", "0.0.0.0", "--cells-dir", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "loopback" in result.output
+    assert "Starting Jupyter" not in result.output
 
 def test_the_api_creates_and_refuses(tmp_path: Path):
     from fastapi.testclient import TestClient
@@ -162,10 +283,17 @@ def test_the_api_creates_and_refuses(tmp_path: Path):
 
     client = TestClient(create_app(with_ui=False, cells_dir=tmp_path))
     made = client.post("/cells", json={"slug": "new", "workbook": Workbook.from_rows([[1]]).to_json()})
-    assert made.status_code == 201 and (tmp_path / "new.cells.json").is_file()
+    assert made.status_code == 201 and (tmp_path / "new.cells").is_file()
     assert client.post("/cells", json={"slug": "../x", "workbook": {}}).status_code == 400
+    # A creation that must not replace: refused, and what is there is kept.
+    again = {"slug": "new", "workbook": Workbook.from_rows([[2]]).to_json()}
+    refused = client.post("/cells", json=again, headers={"If-None-Match": "*"})
+    assert refused.status_code == 409 and "already" in refused.json()["detail"]
+    assert client.get("/cells/new").json()["workbook"] == Workbook.from_rows([[1]]).to_json()
+    other = {**again, "slug": "other"}
+    assert client.post("/cells", json=other, headers={"If-None-Match": "*"}).status_code == 201
     assert client.get("/cells/nope").status_code == 404
-    assert client.delete("/cells/new").status_code == 204 and not (tmp_path / "new.cells.json").exists()
+    assert client.delete("/cells/new").status_code == 204 and not (tmp_path / "new.cells").exists()
 
 
 def test_pdf_and_collage_through_a_mocked_print_view(tmp_path: Path, monkeypatch):
@@ -207,7 +335,7 @@ def test_pdf_and_collage_through_a_mocked_print_view(tmp_path: Path, monkeypatch
     result = runner.invoke(app, ["pdf", str(path), "--sheet", "Budget", "--mode", "dark", "--max-pages", "1"])
     assert result.exit_code == 1, result.output
     assert f"{tmp_path / 'budget.pdf'}: 2 pages" in result.output and "Over the limit of 1 pages." in result.output
-    assert seen["view"] == ("budget.cells.json", "Budget", None, "dark")
+    assert seen["view"] == ("budget.cells", "Budget", None, "dark")
     assert seen["pdf"]["prefer_css_page_size"] is True
 
     result = runner.invoke(app, ["collage", str(path), "--gap", "10"])
@@ -232,7 +360,7 @@ def test_the_collage_crops_a_capture_to_its_drawing():
 
 
 def test_new_creates_a_workbook_with_a_table_and_a_chart_as_a_file_or_in_the_store(tmp_path: Path):
-    path = tmp_path / "budget.cells.json"
+    path = tmp_path / "budget.cells"
     made = runner.invoke(app, ["new", str(path), "--sheet", "Summary", "--sheet", "Data"])
     assert made.exit_code == 0, made.output
     assert made.output.strip() == f"Created {path}: 2 sheets, Summary, Data."
@@ -250,8 +378,8 @@ def test_new_creates_a_workbook_with_a_table_and_a_chart_as_a_file_or_in_the_sto
     store = tmp_path / "store"
     made = runner.invoke(app, ["new", "q3/budget", "--cells-dir", str(store)])
     assert made.exit_code == 0, made.output
-    assert made.output.replace("\n", "").strip() == f"Created q3/budget in {store / 'q3' / 'budget.cells.json'}: 1 sheets, Sheet1."
-    assert Workbook.load(store / "q3" / "budget.cells.json").sheet_names == ["Sheet1"]
+    assert made.output.replace("\n", "").strip() == f"Created q3/budget in {store / 'q3' / 'budget.cells'}: 1 sheets, Sheet1."
+    assert Workbook.load(store / "q3" / "budget.cells").sheet_names == ["Sheet1"]
     assert "q3/budget" in runner.invoke(app, ["ls", "--cells-dir", str(store)]).output
     # What `new` makes, `set` fills.
     assert runner.invoke(app, ["set", "q3/budget", "A1", "Rent", "900", "--cells-dir", str(store)]).exit_code == 0
@@ -268,7 +396,7 @@ def test_new_refuses_a_bad_id_a_bad_sheet_or_a_missing_directory(tmp_path: Path)
         refused = runner.invoke(app, ["new", "x", *options, *store])
         assert refused.exit_code == 1, sheets
     assert not list(tmp_path.iterdir())
-    missing = runner.invoke(app, ["new", str(tmp_path / "nope" / "x.cells.json")])
+    missing = runner.invoke(app, ["new", str(tmp_path / "nope" / "x.cells")])
     assert missing.exit_code == 1 and "There is no directory" in missing.output
 
 
@@ -299,7 +427,7 @@ def test_the_plugin_adds_the_group_and_keeps_the_house_style():
     extension.provide_cli(host)
     result = runner.invoke(host, ["cells", "--help"])
     assert result.exit_code == 0
-    for command in ("charts", "collage", "delete", "export", "get", "ls", "new", "pdf", "serve", "set", "show", "about"):
+    for command in ("charts", "collage", "delete", "export", "get", "ls", "new", "pdf", "server", "set", "show", "about"):
         assert command in result.output and command in manifest.description
     assert help_style_violations(host) == []
     # Listed alphabetically, as the reactor's Typer lists them.
@@ -339,3 +467,48 @@ def test_the_interface_creates_the_workbook_cells_new_writes():
 
     written = json.loads((Path(__file__).resolve().parents[2] / "src" / "embed" / "starterWorkbook.json").read_text())
     assert written == starter_workbook("Sheet1").to_json()
+
+
+def test_a_workbook_is_a_cells_file_and_the_old_name_is_not_read(tmp_path: Path):
+    store = tmp_path / "store"
+    data = Workbook.from_rows([["Rent", 900]], name="Budget").to_json()
+    record = WorkbookStore(store).put("q3", "budget", data)
+    assert record.path == store / "q3" / "budget.cells"
+    # A file under the old name is not a workbook of the store, and not opened as a file.
+    old = store / "old.cells.json"
+    old.write_text(json.dumps(data), encoding="utf-8")
+    assert [r.id for r in WorkbookStore(store).list()] == ["q3/budget"]
+    with pytest.raises(WorkbookNotFound):
+        WorkbookStore(store).get("old")
+    refused = runner.invoke(app, ["show", str(old)])
+    assert refused.exit_code == 1 and "is not a workbook file" in refused.output.replace("\n", " ")
+
+
+def test_migrate_renames_the_old_files_once_and_overwrites_nothing(tmp_path: Path):
+    store = tmp_path / "store"
+    (store / "q3").mkdir(parents=True)
+    data = json.dumps(Workbook.from_rows([["Rent", 900]], name="Budget").to_json())
+    (store / "solo.cells.json").write_text(data, encoding="utf-8")
+    (store / "q3" / "budget.cells.json").write_text(data, encoding="utf-8")
+    (store / "kept.cells").write_text(data, encoding="utf-8")
+
+    dry = runner.invoke(app, ["migrate", "--cells-dir", str(store), "--dry-run"])
+    assert dry.exit_code == 0 and "2 workbooks would be renamed." in dry.output
+    assert (store / "solo.cells.json").is_file() and not (store / "solo.cells").exists()
+
+    done = runner.invoke(app, ["migrate", "--cells-dir", str(store)])
+    assert done.exit_code == 0 and "2 workbooks renamed." in done.output
+    assert sorted(r.id for r in WorkbookStore(store).list()) == ["kept", "q3/budget", "solo"]
+    assert (store / "solo.cells").read_text(encoding="utf-8") == data
+    assert not list(store.rglob("*.cells.json"))
+
+    again = runner.invoke(app, ["migrate", "--cells-dir", str(store)])
+    assert again.exit_code == 0 and "0 workbooks renamed." in again.output
+
+    # A name taken already stops the command before anything is renamed.
+    (store / "kept.cells.json").write_text(data, encoding="utf-8")
+    (store / "other.cells.json").write_text(data, encoding="utf-8")
+    stopped = runner.invoke(app, ["migrate", "--cells-dir", str(store)])
+    assert stopped.exit_code == 1 and "Nothing was renamed." in stopped.output.replace("\n", " ")
+    assert (store / "other.cells.json").is_file() and not (store / "other.cells").exists()
+    assert migrate_store(tmp_path / "nowhere") == []
