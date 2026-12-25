@@ -4,10 +4,10 @@
 
 """A workbook as an agent reads and writes it: values and formulas by A1 reference.
 
-    wb = Workbook.load("budget.cells.json")
+    wb = Workbook.load("budget.cells")
     wb.read("Summary!A1:C4")              # rows of values
     wb.write("B2", [[12, "=B1*2"]])       # a block from B2
-    wb.save("budget.cells.json")
+    wb.save("budget.cells")
 
 Formulas are kept as typed and are not evaluated here, as in the TypeScript
 model until its formula engine lands: reading a formula cell gives its cached

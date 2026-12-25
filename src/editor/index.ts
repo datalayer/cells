@@ -26,3 +26,10 @@ export {
   stepZoom,
 } from './StatusBar.js';
 export { localStorageWorkbookStore, memoryWorkbookStore, type WorkbookStore } from './stores.js';
+export {
+  CELLS_FILE_EXTENSION,
+  CELLS_FILE_MEDIA_TYPE,
+  isCellsFileName,
+  parseCellsFile,
+  serializeCellsFile,
+} from '../core/file.js';

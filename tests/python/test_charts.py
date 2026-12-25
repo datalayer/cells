@@ -55,7 +55,7 @@ def test_the_charts_workbook_of_c10_07_round_trips(tmp_path: Path):
     assert wb.to_json() == data
     names = [c["title"] for c in wb.charts("Figures")]
     assert names == ["Column", "Stacked", "Percent", "Bar", "Line", "Area", "Pie", "Doughnut", "Scatter", "Combo"]
-    out = tmp_path / "charts.cells.json"
+    out = tmp_path / "charts.cells"
     wb.save(out)
     assert Workbook.load(out).to_json() == data
 
@@ -149,7 +149,7 @@ def test_the_agent_api_adds_updates_and_removes_with_the_shared_refusals():
 
 
 def test_the_cli_lists_adds_and_removes(tmp_path: Path):
-    path = tmp_path / "sales.cells.json"
+    path = tmp_path / "sales.cells"
     sales().save(path)
     result = runner.invoke(app, ["charts", "ls", str(path)])
     assert result.exit_code == 0 and result.output.strip() == "Sheet1: no chart"

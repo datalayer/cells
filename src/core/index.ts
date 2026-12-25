@@ -290,3 +290,10 @@ export {
   CellsNavigationPlugin,
   NAVIGATION_COMMANDS,
 } from '../builtins/navigation.js';
+export {
+  CELLS_FILE_EXTENSION,
+  CELLS_FILE_MEDIA_TYPE,
+  isCellsFileName,
+  parseCellsFile,
+  serializeCellsFile,
+} from './file.js';

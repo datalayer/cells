@@ -7,8 +7,8 @@
 /**
  * The editor of a spreadsheet, as one component: the grid with its chrome
  * (toolbar, formula bar, sheet tabs, a status bar with the selection's sum
- * and the zoom), a file menu (open an .xlsx or a workbook's .json, download
- * as .xlsx, .csv or .json) and Save.
+ * and the zoom), a file menu (open an .xlsx or a workbook's .cells file, download
+ * as .xlsx, .csv or .cells) and Save.
  *
  * It needs no backend. Three ways to give it a workbook:
  *
@@ -42,7 +42,16 @@ import { CellsChartsPlugin } from '../charts/index.js';
 import { FormulaBar } from '../chrome/FormulaBar.js';
 import { SheetTabs } from '../chrome/SheetTabs.js';
 import { Toolbar } from '../chrome/Toolbar.js';
-import { type CellsModel, type CellsWorkbook, createCellsModel } from '../core/index.js';
+import {
+  CELLS_FILE_EXTENSION,
+  CELLS_FILE_MEDIA_TYPE,
+  type CellsModel,
+  type CellsWorkbook,
+  createCellsModel,
+  isCellsFileName,
+  parseCellsFile,
+  serializeCellsFile,
+} from '../core/index.js';
 import { toCsv } from '../csv/write.js';
 import { CellsProvider } from '../react/hooks.js';
 import { Spreadsheet } from '../react/Spreadsheet.js';
@@ -199,12 +208,12 @@ function HeldSpreadsheetEditor({
     return () => window.removeEventListener('keydown', onKey);
   }, [onSave, save]);
 
-  // Open a file: an .xlsx, or a workbook's .json, replaces the workbook on screen.
+  // Open a file: an .xlsx, or a workbook's .cells file, replaces the workbook on screen.
   const picker = useRef<HTMLInputElement>(null);
   const open = async (file: File) => {
     try {
-      const workbook = /\.json$/i.test(file.name)
-        ? (JSON.parse(await file.text()) as CellsWorkbook)
+      const workbook = isCellsFileName(file.name)
+        ? parseCellsFile(await file.text())
         : readXlsx(new Uint8Array(await file.arrayBuffer())).workbook;
       model.replaceData(workbook);
       setDirty(true);
@@ -243,7 +252,7 @@ function HeldSpreadsheetEditor({
                       >
                         Open a file…
                         <ActionList.Description variant="block">
-                          An .xlsx, or a workbook's .json. It replaces this workbook.
+                          An .xlsx, or a workbook's .cells file. It replaces this workbook.
                         </ActionList.Description>
                       </ActionList.Item>
                     )}
@@ -276,13 +285,13 @@ function HeldSpreadsheetEditor({
                       data-cells-file="json"
                       onSelect={() =>
                         download(
-                          `${fileName}.cells.json`,
-                          'application/json',
-                          JSON.stringify(model.toJSON()),
+                          `${fileName}${CELLS_FILE_EXTENSION}`,
+                          CELLS_FILE_MEDIA_TYPE,
+                          serializeCellsFile(model.toJSON()),
                         )
                       }
                     >
-                      Download the workbook (.json)
+                      Download the workbook (.cells)
                     </ActionList.Item>
                   </ActionList>
                 </ActionMenu.Overlay>
@@ -292,7 +301,7 @@ function HeldSpreadsheetEditor({
           <input
             ref={picker}
             type="file"
-            accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            accept=".xlsx,.cells,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             aria-label="Open a file"
             hidden
             onChange={(event) => {

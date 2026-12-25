@@ -10,7 +10,9 @@
  * slot, with New, rename and delete), the open workbook with its toolbar,
  * formula bar and sheet tabs (main slot, and a "Spreadsheets" view in the
  * shell's selector), and commands to list, create, open, rename and delete
- * workbooks. The grids it opens run on the shell's own platform: a plugin
+ * workbooks. The bar above the open workbook draws what plugins contribute
+ * to `WorkbookActions` (`CellsWorkbookBarPlugin` brings Export, Import and
+ * Make a copy). The grids it opens run on the shell's own platform: a plugin
  * installed in the shell (a function, a command, a cell type) reaches every
  * open grid. `cellsShellPlugins()` is what a shell installs: the Cells core,
  * the built-ins and this plugin.
@@ -36,7 +38,8 @@ import {
   CELLS_WORKBOOK_TOOLS,
   cellsAgentToolsPlugin,
 } from './agentTools.js';
-import { ShellView, WorkbookCatalog } from './points.js';
+import { ShellView, WorkbookActions, WorkbookCatalog } from './points.js';
+import { CellsWorkbookBarPlugin } from './workbookBar.js';
 import {
   beginNewWorkbook,
   closeWorkbook,
@@ -126,7 +129,7 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
     dialogSlot: 'root',
   },
   dependencies: [CellsCorePlugin],
-  contributionPoints: [WorkbookCatalog],
+  contributionPoints: [WorkbookCatalog, WorkbookActions],
   contributes: [
     contribution(AgentTools, CELLS_WORKBOOK_TOOLS, { id: 'cells-workbooks' }),
     contribution(ArtifactOpeners, CELLS_ARTIFACT_OPENER, { id: 'cells' }),
@@ -249,7 +252,8 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
 
 /**
  * What a shell installs for spreadsheets: the Cells core, the built-ins, the
- * shell plugin, and the agent tools on the open workbook's grid (the `cells`
+ * shell plugin, the open workbook's bar (its buttons, as commands and entries
+ * of `WorkbookActions`), and the agent tools on the open workbook's grid (the `cells`
  * bundle of the reactor's `AgentTools` point, see `agentTools.ts`).
  */
 export function cellsShellPlugins(config: Partial<CellsPluginConfig> = {}): PlatformInput[] {
@@ -257,13 +261,22 @@ export function cellsShellPlugins(config: Partial<CellsPluginConfig> = {}): Plat
     CellsCorePlugin,
     ...cellsBuiltins(),
     configurePlugin(CellsPlugin, config),
+    CellsWorkbookBarPlugin,
     cellsAgentToolsPlugin({ model: openWorkbookModel }),
   ];
 }
 
 export * from './agentTools.js';
 export { CELLS_EXAMPLE_WORKBOOKS } from './examples.js';
-export { ShellView, WorkbookCatalog } from './points.js';
+export {
+  ShellView,
+  WorkbookActions,
+  WorkbookCatalog,
+  type WorkbookAction,
+  type WorkbookActionResult,
+  type WorkbookBarTarget,
+} from './points.js';
+export * from './workbookBar.js';
 export * from './store.js';
 export * from './transfer.js';
 export { NewWorkbookDialog, WorkbookBar, WorkbookList, WorkbookView } from './views.js';

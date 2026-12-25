@@ -7,7 +7,7 @@
 /**
  * The build-time check of a site's cells files.
  *
- * It runs in Node, where the headless core runs too, so a `.cells.json` file
+ * It runs in Node, where the headless core runs too, so a `.cells` file
  * is checked whole by the same `validateWorkbook` the grid loads it with
  * (the path of the first bad field in the sentence), and a `.csv` file is
  * parsed by the same parser. A file that fails here fails the build: a page
@@ -44,7 +44,7 @@ export type CellsFileSummary = {
 
 /** The kind of a cells file by its name, or `undefined` for a file the plugin does not read. */
 export const fileKind = (file: string): 'workbook' | 'csv' | undefined =>
-  file.endsWith('.cells.json') ? 'workbook' : /\.(csv|tsv)$/i.test(file) ? 'csv' : undefined;
+  file.endsWith('.cells') ? 'workbook' : /\.(csv|tsv)$/i.test(file) ? 'csv' : undefined;
 
 /** What is wrong with one file's text; the summary when it is fine. */
 export const checkCellsFile = (
@@ -57,7 +57,7 @@ export const checkCellsFile = (
   const problem = (where: string, message: string) => problems.push({ file, where, message });
   const kind = fileKind(file);
   if (kind === undefined) {
-    problem('file', 'a cells file is a .cells.json workbook or a .csv file');
+    problem('file', 'a cells file is a .cells workbook or a .csv file');
     return { problems };
   }
   if (kind === 'csv') {

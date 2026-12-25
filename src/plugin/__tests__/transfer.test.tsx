@@ -12,6 +12,7 @@ import { act, type JSX } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
+import { serializeCellsFile } from '../../core/file.js';
 import type { CellsWorkbook } from '../../core/format.js';
 import { createCellsModel } from '../../core/model.js';
 import {
@@ -206,8 +207,8 @@ describe('Export', () => {
   });
 
   it('names its files after the workbook and the sheet', () => {
-    expect(workbookFileName('example/monthly-budget')).toBe('monthly-budget.cells.yaml');
-    expect(workbookFileName('workbook-1')).toBe('workbook-1.cells.yaml');
+    expect(workbookFileName('example/monthly-budget')).toBe('monthly-budget.cells');
+    expect(workbookFileName('workbook-1')).toBe('workbook-1.cells');
     expect(sheetFileName('notes/plan', 'Q1 Sales')).toBe('plan-q1-sales.sheet.yaml');
   });
 
@@ -232,7 +233,7 @@ describe('Export', () => {
     const view = mount(<WorkbookView />);
     act(() => button(view, 'Export')!.click());
     await vi.waitFor(() => expect(texts).toHaveLength(1));
-    expect(names).toEqual(['monthly-budget.cells.yaml']);
+    expect(names).toEqual(['monthly-budget.cells']);
     // What the grid holds, as it writes it.
     expect(parse(texts[0])).toEqual(workbookModel(id, platform).toJSON());
     expect(parse(texts[0]).sheets[0].name).toBe('Budget');
@@ -322,10 +323,14 @@ describe('Import', () => {
       });
     };
     await upload(sheetYaml(TWO, 's1'), 'data.sheet.yaml');
-    expect(view.querySelector('[role=alert]')?.textContent).toContain('not a workbook');
-    await upload(workbookYaml(TWO), 'two.cells.yaml');
-    expect(view.querySelector('[role=status]')?.textContent).toContain(
-      'two.cells.yaml: loaded in place of the workbook.',
+    await vi.waitFor(() =>
+      expect(view.querySelector('[role=alert]')?.textContent).toContain('not a workbook'),
+    );
+    await upload(serializeCellsFile(TWO), 'two.cells');
+    await vi.waitFor(() =>
+      expect(view.querySelector('[role=status]')?.textContent).toContain(
+        'two.cells: loaded in place of the workbook.',
+      ),
     );
     expect(workbookModel(id, platform).value('s2', 0, 0)).toBe(10);
   });

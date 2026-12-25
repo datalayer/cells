@@ -38,26 +38,26 @@ const workbook = (over: Record<string, unknown> = {}) =>
 
 describe('checkCellsFile', () => {
   it('passes a workbook the grid can load, and counts its cells', async () => {
-    expect(checkCellsFile('budget.cells.json', workbook())).toEqual({
+    expect(checkCellsFile('budget.cells', workbook())).toEqual({
       problems: [],
       summary: { sheets: 1, cells: 3 },
     });
   });
 
   it('says where JSON stops being JSON', async () => {
-    const { problems } = checkCellsFile('a.cells.json', '{ "version": ');
+    const { problems } = checkCellsFile('a.cells', '{ "version": ');
     expect(problems[0].where).toBe('file');
     expect(problems[0].message).toMatch(/^not valid JSON: /);
   });
 
   it("refuses what the grid's loader refuses, with the path of the bad field", async () => {
-    const { problems } = checkCellsFile('a.cells.json', workbook({ version: 2 }));
+    const { problems } = checkCellsFile('a.cells', workbook({ version: 2 }));
     expect(problems).toEqual([
-      { file: 'a.cells.json', where: 'version', message: expect.stringMatching(/version 1/) },
+      { file: 'a.cells', where: 'version', message: expect.stringMatching(/version 1/) },
     ]);
     const bad = JSON.parse(workbook()) as { styles: unknown[] };
     bad.styles = [{}, { blink: true }];
-    const { problems: style } = checkCellsFile('b.cells.json', JSON.stringify(bad));
+    const { problems: style } = checkCellsFile('b.cells', JSON.stringify(bad));
     expect(style[0].where).toBe('styles[1]');
     expect(style[0].message).toMatch(/'blink' is not a style property/);
   });
@@ -77,13 +77,13 @@ describe('checkCellsFile', () => {
   });
 
   it('holds the site to its cell limit, and reads only the two kinds of file', async () => {
-    expect(checkCellsFile('a.cells.json', workbook(), { maxCells: 2 }).problems).toEqual([
-      { file: 'a.cells.json', where: 'file', message: '3 cells, more than the 2 this site allows' },
+    expect(checkCellsFile('a.cells', workbook(), { maxCells: 2 }).problems).toEqual([
+      { file: 'a.cells', where: 'file', message: '3 cells, more than the 2 this site allows' },
     ]);
     expect(checkCellsFile('notes.txt', 'x').problems[0].message).toBe(
-      'a cells file is a .cells.json workbook or a .csv file',
+      'a cells file is a .cells workbook or a .csv file',
     );
-    expect(fileKind('a.cells.json')).toBe('workbook');
+    expect(fileKind('a.cells')).toBe('workbook');
     expect(fileKind('a.CSV')).toBe('csv');
     expect(fileKind('a.json')).toBeUndefined();
   });
@@ -91,10 +91,10 @@ describe('checkCellsFile', () => {
   it('prints one problem per line, with the file and where', () => {
     expect(
       describeProblems([
-        { file: 'a.cells.json', where: 'version', message: 'x' },
+        { file: 'a.cells', where: 'version', message: 'x' },
         { file: 'b.csv', where: 'row 2', message: 'y' },
       ]),
-    ).toBe('a.cells.json (version): x\nb.csv (row 2): y');
+    ).toBe('a.cells (version): x\nb.csv (row 2): y');
   });
 });
 
@@ -102,13 +102,13 @@ describe('the plugin', () => {
   it('checks every cells file under the site, and stops the build on one it cannot show', async () => {
     const site = await mkdtemp(path.join(tmpdir(), 'cells-site-'));
     await mkdir(path.join(site, 'cells', 'deep'), { recursive: true });
-    await writeFile(path.join(site, 'cells', 'budget.cells.json'), workbook());
+    await writeFile(path.join(site, 'cells', 'budget.cells'), workbook());
     await writeFile(path.join(site, 'cells', 'deep', 'sales.csv'), 'a,b\n1,2\n');
     await writeFile(path.join(site, 'cells', 'readme.md'), '# not a sheet');
     const plugin = cellsPlugin({ siteDir: site }, { theme: 'datalayer', modules });
     expect(plugin.name).toBe(PLUGIN_NAME);
     expect(await cellsFiles(path.join(site, 'cells'))).toEqual([
-      path.join(site, 'cells', 'budget.cells.json'),
+      path.join(site, 'cells', 'budget.cells'),
       path.join(site, 'cells', 'deep', 'sales.csv'),
     ]);
     expect(await plugin.loadContent()).toEqual({ files: 2, cells: 7 });
@@ -116,12 +116,12 @@ describe('the plugin', () => {
     await plugin.contentLoaded({ content: {}, actions: { setGlobalData: (d) => data.push(d) } });
     expect(data).toEqual([{ theme: 'datalayer', editable: false }]);
     expect(plugin.getPathsToWatch()).toEqual([
-      path.join(site, 'cells', '**', '*.cells.json'),
+      path.join(site, 'cells', '**', '*.cells'),
       path.join(site, 'cells', '**', '*.csv'),
     ]);
-    await writeFile(path.join(site, 'cells', 'broken.cells.json'), workbook({ version: 3 }));
+    await writeFile(path.join(site, 'cells', 'broken.cells'), workbook({ version: 3 }));
     await expect(plugin.loadContent()).rejects.toThrow(
-      /docusaurus-plugin-cells: sheets that cannot be shown:\ncells\/broken.cells.json \(version\): /,
+      /docusaurus-plugin-cells: sheets that cannot be shown:\ncells\/broken.cells \(version\): /,
     );
     const none = cellsPlugin({ siteDir: path.join(site, 'nowhere') }, { modules });
     expect(await none.loadContent()).toEqual({ files: 0, cells: 0 });

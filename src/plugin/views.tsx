@@ -15,11 +15,13 @@
  */
 
 import { Box, SplitButton, type SplitButtonOption } from '@datalayer/primer-addons';
+import type { RegisteredCommand } from '@datalayer/reactor';
 import { useContributions, useReactorPlatform } from '@datalayer/reactor/react';
 import {
   BookIcon,
   CopyIcon,
   DownloadIcon,
+  type Icon,
   LockIcon,
   PencilIcon,
   PlusIcon,
@@ -45,7 +47,12 @@ import { SheetTabs } from '../chrome/SheetTabs.js';
 import { Toolbar } from '../chrome/Toolbar.js';
 import { CellsProvider } from '../react/hooks.js';
 import { Spreadsheet } from '../react/Spreadsheet.js';
-import { WorkbookCatalog } from './points.js';
+import {
+  type WorkbookAction,
+  type WorkbookActionResult,
+  WorkbookActions,
+  WorkbookCatalog,
+} from './points.js';
 import {
   beginNewWorkbook,
   cancelNewWorkbook,
@@ -63,15 +70,6 @@ import {
   type WorkbookEntry,
   workbookModel,
 } from './store.js';
-import {
-  importWorkbookFile,
-  sheetFileName,
-  sheetYaml,
-  type WorkbookImportWay,
-  workbookFileName,
-  workbookYaml,
-} from './transfer.js';
-
 /** Workbooks other plugins contribute, in the catalog while their plugin is on. */
 function useContributedWorkbooks(): void {
   const contributed = useContributions(WorkbookCatalog);
@@ -216,149 +214,169 @@ function WorkbookExamplesList({ open }: { open: string | null }): JSX.Element | 
   );
 }
 
-/** Hand the browser a text file to save. */
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/yaml' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
-const EXPORT_OPTIONS: SplitButtonOption<'workbook' | 'sheet'>[] = [
-  {
-    value: 'workbook',
-    label: 'Export the workbook',
-    icon: DownloadIcon,
-    description: 'Every sheet, as a YAML spec',
-  },
-  {
-    value: 'sheet',
-    label: 'Export this sheet',
-    icon: DownloadIcon,
-    description: 'The sheet shown alone, as a YAML spec',
-    action: true,
-  },
-];
-
-const IMPORT_OPTIONS: SplitButtonOption<WorkbookImportWay>[] = [
-  {
-    value: 'replace',
-    label: 'Import a workbook',
-    icon: UploadIcon,
-    description: 'In place of the whole workbook',
-  },
-  {
-    value: 'sheets',
-    label: 'Add its sheets',
-    icon: UploadIcon,
-    description: 'Every sheet of a workbook, after these',
-    action: true,
-  },
-  {
-    value: 'sheet',
-    label: 'Add a sheet',
-    icon: UploadIcon,
-    description: 'The sheet of a one-sheet export, after these',
-    action: true,
-  },
-];
-
-const IMPORTED: Record<WorkbookImportWay, string> = {
-  replace: 'loaded in place of the workbook',
-  sheets: 'its sheets added',
-  sheet: 'its sheet added',
+/** The octicons a bar command may name, by name. */
+const BAR_ICONS: Record<string, Icon> = {
+  copy: CopyIcon,
+  download: DownloadIcon,
+  upload: UploadIcon,
 };
 
+/** A bar entry with the command it names, as the bar draws it. */
+interface BarEntry {
+  readonly id: string;
+  readonly action: WorkbookAction;
+  readonly command: RegisteredCommand;
+  readonly label: string;
+  readonly enabled: boolean;
+}
+
+/** Whether a command can run now: a predicate that throws says it cannot. */
+function enabledNow(command: RegisteredCommand): boolean {
+  if (command.isEnabled === undefined) return true;
+  try {
+    return command.isEnabled();
+  } catch {
+    return false;
+  }
+}
+
 /**
- * The open workbook's bar: *Export* (the workbook, or the sheet shown) and
- * *Import* (in place of the workbook, its sheets added, or a sheet added),
- * and, for an example shown as itself, that it is read-only and *Make a copy*.
+ * The open workbook's bar: the entries plugins contribute to
+ * `datalayer.cells.workbookAction`, each naming a Reactor command, in their
+ * order. Those of a `menu` make one split button (`CellsWorkbookBarPlugin`
+ * brings *Export* and *Import*), the others a button each (*Make a copy*,
+ * for an example shown as itself, which the bar says is read-only). What a
+ * command answers or refuses is said under the bar.
  */
 export function WorkbookBar({ id, model }: { id: string; model: CellsModel }): JSX.Element {
+  const platform = useReactorPlatform();
+  const contributed = useContributions(WorkbookActions);
   const example = exampleOfWorkbook(id);
   const file = useRef<HTMLInputElement>(null);
-  const way = useRef<WorkbookImportWay>('replace');
+  const picking = useRef<BarEntry | undefined>(undefined);
   const [said, setSaid] = useState<{ error: boolean; text: string }>();
-  const exportAs = (what: 'workbook' | 'sheet') => {
-    const workbook = model.toJSON();
-    if (what === 'workbook') download(workbookFileName(id), workbookYaml(workbook));
-    else {
-      const sheet = model.selection.sheet;
-      download(sheetFileName(id, model.sheet(sheet).name), sheetYaml(workbook, sheet));
+  const target = { id, model, example };
+  // Entries naming a command no plugin provides are left out: their plugin is off.
+  const entries: BarEntry[] = [];
+  for (const each of contributed) {
+    const command = platform.getCommand(each.value.command);
+    if (command === undefined || each.value.shown?.(target) === false) continue;
+    entries.push({
+      id: each.id,
+      action: each.value,
+      command,
+      label: each.value.label ?? command.name,
+      enabled: enabledNow(command),
+    });
+  }
+  const execute = (entry: BarEntry, argument?: unknown) => {
+    platform
+      .executeCommand<unknown, WorkbookActionResult | undefined>(entry.command.id, argument)
+      .then((result) =>
+        setSaid(result?.message === undefined ? undefined : { error: false, text: result.message }),
+      )
+      .catch((failure: unknown) =>
+        setSaid({
+          error: true,
+          text: failure instanceof Error ? failure.message : String(failure),
+        }),
+      );
+  };
+  const run = (entry: BarEntry) => {
+    if (entry.action.file === undefined) return execute(entry);
+    // The bar asks for the file, and hands it to the command.
+    picking.current = entry;
+    if (file.current) {
+      file.current.accept = entry.action.file.accept;
+      file.current.setAttribute('aria-label', entry.action.file.label);
+      file.current.click();
     }
   };
-  const importAs = (chosen: WorkbookImportWay) => {
-    way.current = chosen;
-    file.current?.click();
-  };
-  const imported = async (picked: File | undefined) => {
+  const picked = async (chosen: File | undefined) => {
     if (file.current) file.current.value = '';
-    if (picked === undefined) return;
-    try {
-      importWorkbookFile(model, await picked.text(), way.current);
-      setSaid({ error: false, text: `${picked.name}: ${IMPORTED[way.current]}.` });
-    } catch (failure) {
-      setSaid({
-        error: true,
-        text: `${picked.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
-      });
-    }
+    // A file handed to the picker before any entry asked for one goes to the first that takes one.
+    const entry = picking.current ?? entries.find((e) => e.action.file !== undefined);
+    if (chosen === undefined || entry === undefined) return;
+    execute(entry, { file: { name: chosen.name, text: await chosen.text() } });
   };
-  const copy = () => {
-    try {
-      startWorkbook({ example: example!.id });
-      setSaid(undefined);
-    } catch (failure) {
-      setSaid({ error: true, text: failure instanceof Error ? failure.message : String(failure) });
+  const draw = (side: 'start' | 'end'): JSX.Element[] => {
+    const drawn: JSX.Element[] = [];
+    const menus = new Set<string>();
+    for (const entry of entries) {
+      if ((entry.action.side ?? 'end') !== side) continue;
+      const menu = entry.action.menu;
+      if (menu === undefined) {
+        drawn.push(
+          <Button
+            key={entry.id}
+            size="small"
+            variant={entry.action.primary ? 'primary' : 'default'}
+            leadingVisual={
+              typeof entry.command.octicon === 'string'
+                ? BAR_ICONS[entry.command.octicon]
+                : undefined
+            }
+            disabled={!entry.enabled}
+            data-command={entry.command.id}
+            onClick={() => run(entry)}
+          >
+            {entry.label}
+          </Button>,
+        );
+        continue;
+      }
+      if (menus.has(menu)) continue;
+      menus.add(menu);
+      const inMenu = entries.filter(
+        (e) => e.action.menu === menu && (e.action.side ?? 'end') === side,
+      );
+      const options: SplitButtonOption[] = inMenu.map((e, index) => ({
+        value: e.id,
+        label: e.label,
+        icon: typeof e.command.octicon === 'string' ? BAR_ICONS[e.command.octicon] : undefined,
+        description: e.command.description,
+        disabled: !e.enabled,
+        ...(index > 0 ? { action: true } : {}),
+      }));
+      const pick = (value: string) => {
+        const chosen = inMenu.find((e) => e.id === value);
+        if (chosen !== undefined) run(chosen);
+      };
+      drawn.push(
+        <SplitButton
+          key={`menu:${menu}`}
+          aria-label={menu}
+          menuLabel={`${menu} options`}
+          size="small"
+          options={options}
+          disabled={!inMenu[0].enabled}
+          onRun={pick}
+          onSelect={pick}
+        >
+          {menu}
+        </SplitButton>,
+      );
     }
+    return drawn;
   };
   return (
     <Box data-cells-workbook-bar="" sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
         {example !== undefined && (
-          <>
-            <Label variant="attention" data-cells-read-only="">
-              <LockIcon size={12} />
-              <span style={{ marginInlineStart: 4 }}>Example, read-only</span>
-            </Label>
-            <Button size="small" variant="primary" leadingVisual={CopyIcon} onClick={copy}>
-              Make a copy
-            </Button>
-          </>
+          <Label variant="attention" data-cells-read-only="">
+            <LockIcon size={12} />
+            <span style={{ marginInlineStart: 4 }}>Example, read-only</span>
+          </Label>
         )}
+        {draw('start')}
         <Box sx={{ flex: 1 }} />
-        <SplitButton
-          aria-label="Export"
-          menuLabel="Export options"
-          size="small"
-          options={EXPORT_OPTIONS}
-          onRun={exportAs}
-          onSelect={exportAs}
-        >
-          Export
-        </SplitButton>
-        <SplitButton
-          aria-label="Import"
-          menuLabel="Import options"
-          size="small"
-          options={IMPORT_OPTIONS}
-          disabled={model.readOnly}
-          onRun={importAs}
-          onSelect={importAs}
-        >
-          Import
-        </SplitButton>
+        {draw('end')}
         <input
           ref={file}
           type="file"
-          accept=".yaml,.yml,.json,application/yaml,application/json"
-          aria-label="The workbook file to import"
+          aria-label="The file to import"
           hidden
-          onChange={(event) => void imported(event.target.files?.[0])}
+          onChange={(event) => void picked(event.target.files?.[0])}
         />
       </Box>
       {said !== undefined && (

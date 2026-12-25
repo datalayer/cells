@@ -10,18 +10,18 @@ installed beside the Datalayer CLI, the ``cells`` group joins the
 ``cells`` runs it. The commands follow ``datalayer decks``'.
 
     datalayer cells server                              # the API and the interface, one origin
-    datalayer cells server budget.cells.json            # open one workbook, saved in place
-    datalayer cells pdf budget.cells.json              # its print view saved as budget.pdf
-    datalayer cells collage budget.cells.json          # every sheet on one page: PNG and PDF
+    datalayer cells server budget.cells            # open one workbook, saved in place
+    datalayer cells pdf budget.cells              # its print view saved as budget.pdf
+    datalayer cells collage budget.cells          # every sheet on one page: PNG and PDF
     datalayer cells ls                                 # what the store holds
-    datalayer cells new budget.cells.json --sheet Summary --sheet Data  # a table and its chart
+    datalayer cells new budget.cells --sheet Summary --sheet Data  # a table and its chart
     datalayer cells new q3/budget                      # a table and its chart, in the store
-    datalayer cells show budget.cells.json             # the sheets and their used ranges
+    datalayer cells show budget.cells             # the sheets and their used ranges
     datalayer cells delete <id>
-    datalayer cells get budget.cells.json 'Summary!A1:C4'
-    datalayer cells set budget.cells.json B2 12 '=B1*2'
-    datalayer cells export budget.cells.json --sheet Summary --format csv
-    datalayer cells charts ls budget.cells.json
+    datalayer cells get budget.cells 'Summary!A1:C4'
+    datalayer cells set budget.cells B2 12 '=B1*2'
+    datalayer cells export budget.cells --sheet Summary --format csv
+    datalayer cells charts ls budget.cells
 
 Every command that takes a workbook takes a file or the id of a workbook in
 the store (``~/.datalayer/cells``, ``$DATALAYER_CELLS_DIR`` or
@@ -52,12 +52,21 @@ from .__version__ import __version__
 if TYPE_CHECKING:
     from rich.console import Console
 from .format import FormatError
-from .storage import InvalidWorkbookId, WorkbookNotFound, WorkbookStore, file_slug, split_id
+from .storage import (
+    LEGACY_SUFFIX,
+    SUFFIX,
+    InvalidWorkbookId,
+    WorkbookNotFound,
+    WorkbookStore,
+    file_slug,
+    migrate_store,
+    split_id,
+)
 from .workbook import Workbook, check_sheet_name, column_letters, parse_input
 
 app = Typer(
     name="cells",
-    help="Serve, read, write and print Datalayer Cells workbooks (.cells.json).",
+    help="Serve, read, write and print Datalayer Cells workbooks (.cells).",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
@@ -76,9 +85,15 @@ def _fail(message: str) -> typer.Exit:
 
 
 def _resolve(workbook: str, cells_dir: Optional[Path]) -> tuple[Path, Optional[str]]:
-    """A file (``budget.cells.json``) or a store id (``q3/budget``): its path, and its id if stored."""
+    """A file (``budget.cells``) or a store id (``q3/budget``): its path, and its id if stored."""
     path = Path(workbook).expanduser()
-    if path.is_file():
+    if path.name.endswith(LEGACY_SUFFIX):
+        raise _fail(
+            f"{path} is not a workbook file: a workbook is a {SUFFIX} file "
+            f"(`datalayer cells migrate` renames the {LEGACY_SUFFIX} files of the store)."
+        )
+    # A file is a workbook by its extension: any other name is a store id.
+    if path.name.endswith(SUFFIX) and path.is_file():
         return path.resolve(), None
     try:
         return WorkbookStore(cells_dir).path(workbook), workbook.strip("/")
@@ -303,7 +318,7 @@ def new(
     workbook: str = typer.Argument(
         ...,
         help=(
-            "The workbook to create: a file (a name ending in .json, budget.cells.json) "
+            "The workbook to create: a file (a name ending in .cells, budget.cells) "
             "or an id in the store, `collection/slug` or `slug`."
         ),
     ),
@@ -326,7 +341,7 @@ def new(
             created.add_sheet(name)
     except ValueError as error:
         raise _fail(str(error)) from error
-    if workbook.endswith(".json"):
+    if workbook.endswith(SUFFIX):
         path = Path(workbook).expanduser().resolve()
         if path.exists():
             raise _fail(f"There is a file {path} already.")
@@ -341,7 +356,7 @@ def new(
     except InvalidWorkbookId:
         raise _fail(
             f"{workbook} is not a store id (lowercase letters, digits, '.', '_' and '-', "
-            "`collection/slug` or `slug`), nor a file name ending in .json."
+            "`collection/slug` or `slug`), nor a file name ending in .cells."
         ) from None
     except WorkbookNotFound:
         pass
@@ -388,6 +403,27 @@ def delete(
 # ── The print view: pdf and collage ───────────────────────────────────────
 
 
+@app.command()
+def migrate(
+    cells_dir: Optional[Path] = _CELLS_DIR_OPTION,
+    dry_run: bool = typer.Option(False, "--dry-run", help="Say what would be renamed, and rename nothing."),
+) -> None:
+    """Rename the store's .cells.json files to .cells: the content is not touched.
+
+    Every workbook of the store and of its collections. Run again, it finds
+    nothing to rename. A file whose .cells name is taken already stops the
+    command before anything is renamed.
+    """
+    try:
+        renames = migrate_store(cells_dir, dry_run=dry_run)
+    except FileExistsError as error:
+        raise _fail(f"Nothing was renamed. {error}") from error
+    for path, target in renames:
+        typer.echo(f"{path} -> {target.name}")
+    done = "would be renamed" if dry_run else "renamed"
+    typer.echo(f"{len(renames)} workbook{'' if len(renames) == 1 else 's'} {done}.")
+
+
 def _print_query(sheet: Optional[str], theme: Optional[str], mode: Optional[str]) -> str:
     """The print view's query: the sheet (every sheet when none), the theme and colour mode."""
     chosen = {"sheet": sheet, "theme": theme, "mode": mode or "light"}
@@ -395,9 +431,9 @@ def _print_query(sheet: Optional[str], theme: Optional[str], mode: Optional[str]
 
 
 def _stem(path: Path) -> Path:
-    """``budget.cells.json`` → ``budget``, beside it."""
+    """``budget.cells`` → ``budget``, beside it."""
     name = path.name
-    return path.with_name(name[: -len(".cells.json")] if name.endswith(".cells.json") else path.stem)
+    return path.with_name(name[: -len(SUFFIX)] if name.endswith(SUFFIX) else path.stem)
 
 
 def _pdf_pages(path: Path) -> int:

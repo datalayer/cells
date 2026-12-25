@@ -9,6 +9,39 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.12
+
+### Changed
+
+- **A workbook file is `<name>.cells`**: the store of `datalayer cells`
+  (`~/.datalayer/cells`), the files the command opens and creates, the
+  editor's *Download the workbook* and the bar's *Export* all name it so; the
+  content is the same JSON. `.cells.json` is not read any more: the store
+  lists only `.cells` files, and a command given a `.cells.json` file refuses
+  it. `datalayer cells migrate` renames the store's files (`--dry-run` to see
+  them first; it overwrites nothing and can be run again).
+- **The bar's *Export* downloads the workbook's `.cells` file** (JSON, what
+  the store keeps and `datalayer cells` opens) where it downloaded a YAML
+  spec named `.cells.yaml`. *Export this sheet* is the YAML it was, and
+  *Import* reads `.cells`, YAML and JSON.
+- **The Docusaurus plugin checks `.cells` files**, and a page imports one as
+  data (`import budget from '@site/cells/budget.cells'`).
+
+### Added
+
+- **The open workbook's bar is a plugin**: `CellsWorkbookBarPlugin`
+  (`@datalayer/cells/plugin`, part of `cellsShellPlugins()`) registers
+  *Export*, *Export this sheet*, the three *Import* ways and *Make a copy* as
+  Reactor commands (`cells.workbook.*`, so a palette or an agent runs them)
+  and contributes their entries to a new point,
+  `datalayer.cells.workbookAction` (`WorkbookActions`). The bar draws what is
+  contributed: another plugin adds a button, or an entry to a menu, the same
+  way (`docs/plugins.md`).
+- **`parseCellsFile`, `serializeCellsFile`, `isCellsFileName`,
+  `CELLS_FILE_EXTENSION`** (`@datalayer/cells`, `/core` and `/editor`): a
+  workbook file's text in and out, for a host that holds the file itself
+  (an IDE's webview, a desktop app) around `SpreadsheetEditor`.
+
 ## 1.0.9
 
 ### Fixed

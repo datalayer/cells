@@ -17,22 +17,23 @@ print it, collage it, and keep workbooks in a store.
 | `pdf WORKBOOK` | The workbook's print view saved as `<name>.pdf`: each sheet drawn whole on its own page (`--sheet` for one). |
 | `collage WORKBOOK` | Every sheet on one page, in a grid: `<name>-collage.png` and a one-page `<name>-collage.pdf`. |
 | `ls` | The workbooks of the store, one per line (`--json` for all of them). |
-| `new WORKBOOK` | Create a workbook with a starter table (six months, a profit by formula, totals) and its column chart on the first sheet: a file (a name ending in `.json`) or an id in the store; `--sheet` names its sheets (else `Sheet1`). An existing one is refused. |
+| `new WORKBOOK` | Create a workbook with a starter table (six months, a profit by formula, totals) and its column chart on the first sheet: a file (a name ending in `.cells`) or an id in the store; `--sheet` names its sheets (else `Sheet1`). An existing one is refused. |
 | `show WORKBOOK` | The sheets of a workbook and the range each one uses (`--json` for the workbook). |
 | `delete ID` | Delete a workbook from the store (asks, unless `--yes`). |
 | `get WORKBOOK REF` | The values (or `--formulas`) of a range, tab-separated. |
 | `set WORKBOOK REF VALUE…` | Write a row of values from a cell, as typing them would, and save. |
 | `export WORKBOOK` | A sheet as CSV, or the workbook as canonical JSON (`--format`). |
 | `charts ls/add/remove WORKBOOK` | The charts of a sheet: list, add from a range, remove. |
+| `migrate` | Rename the store's `.cells.json` files to `.cells` (`--dry-run` says what would be renamed). The content is not touched; run again, it renames nothing. |
 | `about` | What Cells is, its first commands and its version. |
 
 ```bash
 datalayer cells server                         # the store's workbooks, and a new one
-datalayer cells server budget.cells.json       # open one workbook: the interface saves into the file
-datalayer cells pdf budget.cells.json         # budget.pdf
-datalayer cells pdf budget.cells.json --sheet Summary --mode dark -o summary.pdf
-datalayer cells collage budget.cells.json     # budget-collage.png and budget-collage.pdf
-datalayer cells new budget.cells.json --sheet Summary --sheet Data
+datalayer cells server budget.cells            # open one workbook: the interface saves into the file
+datalayer cells pdf budget.cells               # budget.pdf
+datalayer cells pdf budget.cells --sheet Summary --mode dark -o summary.pdf
+datalayer cells collage budget.cells           # budget-collage.png and budget-collage.pdf
+datalayer cells new budget.cells --sheet Summary --sheet Data
 datalayer cells new q3/budget                 # in the store
 datalayer cells ls
 datalayer cells show q3/budget                # a stored workbook, by id
@@ -41,11 +42,15 @@ datalayer cells delete q3/budget
 
 ## Files and the store
 
-Every command that takes a workbook takes a `.cells.json` file or the id of a
-workbook in the store; an existing file wins. The store is a directory of
-`.cells.json` files: `--cells-dir`, else `$DATALAYER_CELLS_DIR`, else
-`~/.datalayer/cells`. A workbook of a collection is `collection/slug.cells.json` and
-its id `collection/slug`; a standalone one `slug.cells.json` and `slug`.
+Every command that takes a workbook takes a `.cells` file or the id of a
+workbook in the store; an existing `.cells` file wins. A workbook file is
+named `.cells` and nothing else: a `.cells.json` file, as workbooks were
+named before, is refused and never read. `datalayer cells migrate` renames
+those of the store (`--cells-dir` for another directory, `--dry-run` first to
+see them); a file kept elsewhere is renamed by hand. The store is a directory of
+`.cells` files: `--cells-dir`, else `$DATALAYER_CELLS_DIR`, else
+`~/.datalayer/cells`. A workbook of a collection is `collection/slug.cells` and
+its id `collection/slug`; a standalone one `slug.cells` and `slug`.
 A store's files are workbooks as any other: `get`, `set`, `export` and
 `charts` open them by id.
 

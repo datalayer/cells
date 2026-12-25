@@ -5,10 +5,10 @@
  */
 
 /**
- * A workbook's spec as a file, out and in. *Export* writes the whole
- * workbook as YAML (`<id>.cells.yaml`), or the sheet shown alone
- * (`<id>-<sheet>.sheet.yaml`: the sheet and the styles its cells refer to).
- * *Import* reads a YAML or JSON file (a `.cells.json` among them) and loads
+ * A workbook as a file, out and in. *Export* writes the whole workbook as
+ * its `.cells` file (`<id>.cells`: the JSON the store keeps), or the sheet
+ * shown alone as YAML (`<id>-<sheet>.sheet.yaml`: the sheet and the styles
+ * its cells refer to). *Import* reads a `.cells`, YAML or JSON file and loads
  * it three ways: in place of the whole workbook, its sheets added after the
  * workbook's own, or, for a one-sheet export, that sheet added. A file that
  * does not fit the way chosen is refused with a sentence saying why, and so is
@@ -18,6 +18,7 @@
  */
 
 import { parse, stringify } from 'yaml';
+import { CELLS_FILE_EXTENSION } from '../core/file.js';
 import type { CellsCell, CellsSheet, CellsWorkbook } from '../core/format.js';
 import { FORMAT_VERSION, validateWorkbook } from '../core/format.js';
 import type { CellsModel } from '../core/model.js';
@@ -49,8 +50,8 @@ const fileSlug = (name: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'sheet';
 
-/** The file name of a workbook's export: `<id>.cells.yaml`. */
-export const workbookFileName = (id: string): string => `${baseName(id)}.cells.yaml`;
+/** The file name of a workbook: `<id>.cells`. */
+export const workbookFileName = (id: string): string => `${baseName(id)}${CELLS_FILE_EXTENSION}`;
 
 /** The file name of one sheet's export: `<id>-<sheet>.sheet.yaml`. */
 export const sheetFileName = (id: string, sheetName: string): string =>
