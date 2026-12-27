@@ -48,7 +48,7 @@ npm install @datalayer/cells @primer/react @primer/octicons-react @datalayer/pri
 
 `@primer/react`, `@primer/octicons-react` and `@datalayer/primer-addons` are
 required peers: the grid's context menu, the chrome and the named themes are
-Primer. `loro-crdt` (`./collab`), `@datalayer/lexical-loro` (its transport),
+Primer. `loro-crdt` (`./collab`), `@datalayer/loro-sync` (its transport),
 `echarts` and `echarts-for-react` (`./charts`) are optional peers, installed
 by the hosts that use those entries.
 

@@ -5,9 +5,9 @@
  */
 
 /**
- * The shared Loro transport (§3.9, C6-01): lexical-loro's websocket
+ * The shared Loro transport (§3.9, C6-01): loro-sync's websocket
  * provider and awareness, from its Lexical-free `transport` entry (since
- * `@datalayer/lexical-loro` 1.0.8), so no second provider is written here
+ * `@datalayer/loro-sync` 1.0.8), so no second provider is written here
  * and nothing of Lexical is loaded. The module is imported when a room is
  * first joined, so `./collab` costs nothing to a host that never connects.
  *
@@ -47,7 +47,7 @@ export interface RoomOptions {
 }
 
 /**
- * How often a joined room asks the server for its presence, ms. lexical-loro's
+ * How often a joined room asks the server for its presence, ms. loro-sync's
  * provider closes a socket that received nothing for 30 s and opens another;
  * an idle room (two pages open, nobody typing) heard nothing, so its socket
  * went down every 30 s or so, and edits sent meanwhile could be missed. The
@@ -55,7 +55,7 @@ export interface RoomOptions {
  */
 export const ROOM_KEEPALIVE_MS = 10_000;
 
-/** The provider's surface Cells uses; the rest is lexical-loro's. */
+/** The provider's surface Cells uses; the rest is loro-sync's. */
 export interface RoomProvider {
   readonly awareness: {
     setLocalStateField(field: string, value: unknown): void;
@@ -80,7 +80,7 @@ export interface Room {
 
 /** The transport module, loaded once. */
 async function transport() {
-  return import('@datalayer/lexical-loro/lib/collab/loro/transport/index.js');
+  return import('@datalayer/loro-sync/lib/collab/loro/transport/index.js');
 }
 
 /**
@@ -100,7 +100,7 @@ export async function joinRoom(options: RoomOptions): Promise<Room> {
       : {}),
   }) as unknown as RoomProvider;
   if (options.user !== undefined && provider.awareness !== null) {
-    // lexical-loro's UserState keeps name and color at the top level; `user` is Cells' own field.
+    // loro-sync's UserState keeps name and color at the top level; `user` is Cells' own field.
     provider.awareness.setLocalStateField('name', options.user.name);
     provider.awareness.setLocalStateField('color', options.user.color);
     provider.awareness.setLocalStateField('user', options.user);
@@ -222,23 +222,23 @@ export const CELLS_WS_COLLAB_PLUGIN = '@datalayer/cells-collab-ws';
 
 /**
  * The collaboration provider as a Reactor plugin (`datalayer.cells.collabProvider`,
- * exactly one or none): rooms on a lexical-loro `ws` server at `url`.
+ * exactly one or none): rooms on a loro-sync `ws` server at `url`.
  */
 export function cellsWsCollabPlugin(url: string, user?: RoomUser) {
   return definePlugin({
     name: CELLS_WS_COLLAB_PLUGIN,
     displayName: 'Cells collaboration (websocket)',
-    description: `Rooms on ${url}, over lexical-loro's transport.`,
+    description: `Rooms on ${url}, over loro-sync's transport.`,
     octicon: 'broadcast',
     contributes: [
       contribution(
         CellsCollabProvider,
         {
-          id: 'lexical-loro-ws',
+          id: 'loro-sync-ws',
           connect: (doc: unknown, room: string) =>
             joinRoom({ url, room, doc: doc as LoroDoc, ...(user !== undefined ? { user } : {}) }),
         },
-        { id: 'lexical-loro-ws' },
+        { id: 'loro-sync-ws' },
       ),
     ],
   });

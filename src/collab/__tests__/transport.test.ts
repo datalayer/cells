@@ -5,7 +5,7 @@
  */
 
 /**
- * C6-01: the shared transport. lexical-loro's `transport` entry is imported
+ * C6-01: the shared transport. loro-sync's `transport` entry is imported
  * with `lexical` mocked to throw, so nothing of Lexical is reached; two
  * models join a room on the extracted `ws` server (started in-process) and
  * see each other's cells; two documents bridged in one page do too.
@@ -46,15 +46,15 @@ const poll = <T>(read: () => T, want: T) =>
   expect.poll(read, { timeout: 10_000, interval: 20 }).toEqual(want);
 
 describe('the shared transport', () => {
-  it('imports lexical-loro’s transport and server entries without reaching lexical', async () => {
-    const transport = await import('@datalayer/lexical-loro/lib/collab/loro/transport/index.js');
+  it('imports loro-sync’s transport and server entries without reaching lexical', async () => {
+    const transport = await import('@datalayer/loro-sync/lib/collab/loro/transport/index.js');
     expect(typeof transport.WebsocketProvider).toBe('function');
-    const server = await import('@datalayer/lexical-loro/lib/collab/loro/transport/server.js');
+    const server = await import('@datalayer/loro-sync/lib/collab/loro/transport/server.js');
     expect(typeof server.setupWSConnection).toBe('function');
   });
 
   it('an idle room stays connected: the socket hears from the server well within the 30 s it is given', async () => {
-    // lexical-loro's provider drops a socket that received nothing for 30 s; Cells asks the
+    // loro-sync's provider drops a socket that received nothing for 30 s; Cells asks the
     // room's presence every ROOM_KEEPALIVE_MS, and the answer keeps the socket alive.
     expect(ROOM_KEEPALIVE_MS).toBeGreaterThan(0);
     expect(ROOM_KEEPALIVE_MS).toBeLessThanOrEqual(10_000);
@@ -170,7 +170,7 @@ describe('the shared transport', () => {
   it('cellsWsCollabPlugin contributes the one collaboration provider', () => {
     const m = createCellsModel({ plugins: [cellsWsCollabPlugin('ws://127.0.0.1:1236')] });
     const [provider] = m.reactor.getContributions(CellsCollabProvider);
-    expect(provider.value.id).toBe('lexical-loro-ws');
+    expect(provider.value.id).toBe('loro-sync-ws');
     expect(provider.plugin).toBe('@datalayer/cells-collab-ws');
   });
 });

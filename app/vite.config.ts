@@ -40,7 +40,7 @@ function textQuery(): Plugin {
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react(), wasm(), textQuery()],
-  optimizeDeps: { exclude: ['loro-crdt', '@datalayer/lexical-loro'] },
+  optimizeDeps: { exclude: ['loro-crdt', '@datalayer/loro-sync'] },
   define: { global: 'globalThis', __webpack_public_path__: '""', 'process.env': {} },
   worker: { format: 'es' },
   assetsInclude: ['**/*.whl'],

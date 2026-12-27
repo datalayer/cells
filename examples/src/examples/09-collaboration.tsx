@@ -51,7 +51,7 @@ function serverFromUrl(): string {
 
 /**
  * Two peers, each with its own model and Loro document (C6): bridged in this
- * page with no server, or both joined to one room on lexical-loro's `ws`
+ * page with no server, or both joined to one room on loro-sync's `ws`
  * server (`node scripts/collab-server.mjs`, then connect to
  * ws://127.0.0.1:1236; or open the page in two windows). Each peer writes into
  * its own grid; the other sees it.
@@ -139,7 +139,7 @@ export default function Collaboration() {
       <p>
         Two peers, each with its own model and Loro document. With no server they are bridged in
         this page; start <code>node scripts/collab-server.mjs</code> and connect to join one room on
-        lexical-loro&apos;s websocket server, or open this page in two windows.
+        loro-sync&apos;s websocket server, or open this page in two windows.
       </p>
       <div className="panes">
         <CellsProvider model={left}>

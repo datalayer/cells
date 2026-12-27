@@ -207,7 +207,7 @@ model.dispatch({ type: 'BIND_DATA_SOURCE', sheet: 's1', source: 'acme.primes', a
 How a shared document reaches its peers: `connect(doc, room)` returns the
 provider. Exactly one wins (the first by `order`; none means collaboration
 off; a tie at the winning order is refused). The built-in provider is
-lexical-loro's WebSocket transport; Acme's `acme.local` relays updates
+loro-sync's WebSocket transport; Acme's `acme.local` relays updates
 between the documents of one page, with no server.
 
 ### `toolbarItem` and `menuItem` — `CommandItem`

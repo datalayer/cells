@@ -38,10 +38,10 @@ function textQuery(): Plugin {
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  // loro-crdt (through ./collab and lexical-loro) is WebAssembly: the dev server needs
+  // loro-crdt (through ./collab and loro-sync) is WebAssembly: the dev server needs
   // these two to load it; a production build does not.
   plugins: [react(), wasm(), textQuery()],
-  optimizeDeps: { exclude: ['loro-crdt', '@datalayer/lexical-loro'] },
+  optimizeDeps: { exclude: ['loro-crdt', '@datalayer/loro-sync'] },
   // JupyterLab's packages (through jupyter-react, on the code cells page) read `global`.
   // As jupyter-react's own Vite configs: JupyterLab's packages and the ipywidgets
   // embed read webpack's public path, which Vite does not define (the code editor

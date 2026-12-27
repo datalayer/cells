@@ -271,7 +271,7 @@ class TestCommTransport:
 
 
 def _rooms_server():
-    # lexical-loro's server entry imports its siblings without extensions: tsx resolves them, plain node does not.
+    # loro-sync's server entry imports its siblings without extensions: tsx resolves them, plain node does not.
     candidates = [ROOT / "node_modules" / ".bin" / "tsx"] + [parent / "node_modules" / ".bin" / "tsx" for parent in ROOT.parents[:4]]
     tsx = next((p for p in candidates if p.exists()), None)
     script = ROOT / "scripts" / "collab-server.mjs"

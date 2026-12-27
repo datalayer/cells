@@ -5,7 +5,7 @@
  */
 
 /**
- * The rooms server of the collaboration example (C6-01): lexical-loro's
+ * The rooms server of the collaboration example (C6-01): loro-sync's
  * `ws` room handling from its Lexical-free `transport/server` entry, with no
  * seeder, so a Cells room starts empty and the first peer seeds it.
  *
@@ -20,7 +20,7 @@ import http from 'node:http';
 import { register } from 'node:module';
 import { WebSocketServer } from 'ws';
 
-// lexical-loro 1.0.8's `lib/` imports its own modules without an extension
+// loro-sync 1.0.8's `lib/` imports its own modules without an extension
 // (`from './rooms'`), which bundlers resolve and plain Node refuses
 // (ERR_MODULE_NOT_FOUND): a relative specifier without one is retried with `.js`.
 register(
@@ -38,7 +38,7 @@ export async function resolve(specifier, context, next) {
 }`),
 );
 const { setupWSConnection } =
-  await import('@datalayer/lexical-loro/lib/collab/loro/transport/server.js');
+  await import('@datalayer/loro-sync/lib/collab/loro/transport/server.js');
 
 export function startRoomsServer({ port = 1236, host = '127.0.0.1' } = {}) {
   const server = http.createServer((_request, response) => {

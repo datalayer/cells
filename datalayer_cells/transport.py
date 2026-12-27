@@ -4,7 +4,7 @@
 
 """The two transports of the live workbook (§3.13, C11-09), both carrying the same Loro updates.
 
-- ``RoomClient``: a room joined over the rooms' websocket (lexical-loro's protocol:
+- ``RoomClient``: a room joined over the rooms' websocket (loro-sync's protocol:
   ``query-snapshot`` answered by the raw snapshot bytes, ``{"type": "update",
   "update": [...]}`` both ways), as a second peer beside the page. For a server
   kernel that can reach the room. Runs its socket on a thread, so the kernel's

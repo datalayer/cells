@@ -141,7 +141,7 @@
   },
   "peerDependencies": {
     "@datalayer/jupyter-react": "^2.0.21",
-    "@datalayer/lexical-loro": "^1.0.8",
+    "@datalayer/loro-sync": "^1.0.9",
     "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/reactor": "^1.5.5",
     "@jupyter/ydoc": "^4.1.1",
@@ -161,7 +161,7 @@
     "@datalayer/agent-runtimes": "^1.13.89",
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.21",
-    "@datalayer/lexical-loro": "^1.0.8",
+    "@datalayer/loro-sync": "^1.0.9",
     "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/reactor": "^1.5.5",
     "@datalayer/reactor-commands": "^1.5.5",
@@ -198,7 +198,7 @@
     "@datalayer/jupyter-react": {
       "optional": true
     },
-    "@datalayer/lexical-loro": {
+    "@datalayer/loro-sync": {
       "optional": true
     },
     "@jupyter/ydoc": {

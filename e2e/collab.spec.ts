@@ -36,7 +36,7 @@ type CollabWindow = {
 
 let rooms: Rooms;
 test.beforeAll(async () => {
-  // Its own process: lexical-loro's server logs every message, which stays out of the report.
+  // Its own process: loro-sync's server logs every message, which stays out of the report.
   const child = spawn(process.execPath, ['scripts/collab-server.mjs'], {
     env: { ...process.env, PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit'],
