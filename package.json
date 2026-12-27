@@ -141,7 +141,7 @@
   },
   "peerDependencies": {
     "@datalayer/jupyter-react": "^2.0.21",
-    "@datalayer/loro-sync": "^1.0.9",
+    "@datalayer/loro-sync": "^1.1.2",
     "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/reactor": "^1.5.5",
     "@jupyter/ydoc": "^4.1.1",
@@ -161,7 +161,7 @@
     "@datalayer/agent-runtimes": "^1.13.89",
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.21",
-    "@datalayer/loro-sync": "^1.0.9",
+    "@datalayer/loro-sync": "^1.1.2",
     "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/reactor": "^1.5.5",
     "@datalayer/reactor-commands": "^1.5.5",
