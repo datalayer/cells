@@ -14,15 +14,19 @@
  * It re-renders when the presence or the room's state changes, never on a
  * cell edit: the grid beside it is not touched.
  *
+ * On a side of a split view (`<SplitView>`), the person of that side is
+ * listed first, before the others.
+ *
  * @module chrome/CollaborationStatus
  */
 
 import { Box, Collaborators } from '@datalayer/primer-addons';
 import { AlertIcon, EyeIcon, PlugIcon, SyncIcon } from '@primer/octicons-react';
 import { Text, ThemeProvider } from '@primer/react';
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { useCollaboration } from '../react/hooks.js';
 import { collaborationNotice, type CollaborationNotice } from '../react/messages.js';
+import { CollaborationSelfContext } from './SplitView.js';
 
 /** The props of `<CollaborationStatus>`: how many avatars before "+N", and their size. */
 export interface CollaborationStatusProps {
@@ -56,18 +60,30 @@ function Notice({ notice }: { notice: CollaborationNotice }) {
 /** The room of the nearest `<CellsProvider>`'s model: its collaborators and its state. */
 export function CollaborationStatus(props: CollaborationStatusProps) {
   const { state, collaborators, goTo } = useCollaboration();
-  const list = useMemo(
-    () =>
-      collaborators.map((c) => ({
-        id: c.id,
-        name: c.name,
-        color: c.color,
-        ...(c.avatarUrl !== undefined ? { avatarUrl: c.avatarUrl } : {}),
-        focused: c.focused,
-        detail: c.detail,
-      })),
-    [collaborators],
-  );
+  // On a side of a split view, the person of that side is listed too, first.
+  const self = useContext(CollaborationSelfContext);
+  const list = useMemo(() => {
+    const others = collaborators.map((c) => ({
+      id: c.id,
+      name: c.name,
+      color: c.color,
+      ...(c.avatarUrl !== undefined ? { avatarUrl: c.avatarUrl } : {}),
+      focused: c.focused,
+      detail: c.detail,
+    }));
+    if (self === null) return others;
+    return [
+      {
+        id: self.id,
+        name: self.name,
+        color: self.color,
+        ...(self.avatarUrl !== undefined ? { avatarUrl: self.avatarUrl } : {}),
+        focused: true,
+        detail: 'This side',
+      },
+      ...others,
+    ];
+  }, [collaborators, self]);
   if (state === null) return null;
   const notice = collaborationNotice(state);
   return (

@@ -22,6 +22,11 @@
  *
  * The address and the open workbook are kept in step: `/cells/<id>` opens
  * that workbook, and opening one puts its address in the bar.
+ *
+ * Signed in to Datalayer, the header offers "Split view" while a workbook is
+ * open: the workbook beside itself, on a second connection to its room
+ * (`SecondPane`), so one person sees what two collaborators see of each
+ * other. Off, nothing of it is mounted.
  */
 
 import {
@@ -32,6 +37,13 @@ import {
 import type { CellsWorkbook } from '@datalayer/cells';
 import { CellsChartsPlugin } from '@datalayer/cells/charts';
 import {
+  isSplitView,
+  SplitView,
+  SplitViewToggle,
+  splitViewOffer,
+  splitViewUser,
+} from '@datalayer/cells/chrome';
+import {
   CELLS_EXAMPLE_WORKBOOKS,
   cellsShellPlugins,
   closeWorkbook,
@@ -39,6 +51,7 @@ import {
   openWorkbook,
   openWorkbookExample,
   useWorkbooksState,
+  workbookRoom,
   type WorkbooksSync,
 } from '@datalayer/cells/plugin';
 import { Box } from '@datalayer/primer-addons';
@@ -51,16 +64,23 @@ import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { ShellPlugin } from '@datalayer/reactor-shell';
-import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
+import {
+  datalayerSpaces,
+  SpacesPlugin,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
 import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 import { HomeIcon } from '@primer/octicons-react';
 import { Button, Flash, Text } from '@primer/react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import starterWorkbook from '../../src/embed/starterWorkbook.json';
 import { CELLS_AGENT } from './agent';
 import { FrontPage } from './FrontPage';
+import { SecondPane } from './SecondPane';
 
 const CELLS_ROUTE = '/cells';
+
+/** Whether somebody is signed in to Datalayer: the session of the spaces and of the agent. */
+const signedInNow = (): boolean => datalayerSpaces.session().signedIn;
 
 /** What the server was started with, as `main.tsx` read it from `/config`. */
 export interface CellsHostConfig {
@@ -176,9 +196,14 @@ function OpenWorkbook() {
   );
 }
 
-/** The open workbook, filling the page, or the front page while none is. */
-function MainSlot() {
-  const { open, error } = useWorkbooksState();
+/** The open workbook, filling the page (beside itself in a split view), or the front page while none is. */
+function MainSlot({ split, sync }: { split: boolean; sync: WorkbooksSync | undefined }) {
+  const { open, error, workbooks } = useWorkbooksState();
+  // Who the person is on each side of a split view: made once per page.
+  const people = useMemo(
+    () => (sync !== undefined ? { first: sync.user, second: splitViewUser(sync.user) } : undefined),
+    [sync],
+  );
   if (open === null) return <FrontPage />;
   return (
     <Box
@@ -191,7 +216,21 @@ function MainSlot() {
     >
       {error && <Flash variant="danger">{error}</Flash>}
       <Box sx={{ flex: 1, minHeight: 0 }}>
-        <ReactorSlot slot="main" />
+        <SplitView
+          split={split && sync !== undefined}
+          people={people}
+          second={() =>
+            sync !== undefined ? (
+              <SecondPane
+                id={open}
+                title={workbooks.find((w) => w.id === open)?.title ?? open}
+                sync={sync}
+              />
+            ) : null
+          }
+        >
+          <ReactorSlot slot="main" />
+        </SplitView>
       </Box>
     </Box>
   );
@@ -205,6 +244,18 @@ export default function App({ config }: { config: CellsHostConfig }) {
   useAddressBar();
   const { open } = useWorkbooksState();
   const page = open === null ? [3, 3, 4] : 3;
+  // The split view: asked for with the header's toggle, and offered to who
+  // is signed in to Datalayer (the session of the agent and the spaces)
+  // while the open workbook is in a room. The store tells when the room's
+  // door answered: this is read again then.
+  const [splitWanted, setSplitWanted] = useState(false);
+  const signedIn = useSyncExternalStore(datalayerSpaces.subscribe, signedInNow);
+  const offer = splitViewOffer({
+    signedIn,
+    open: open !== null,
+    room: open !== null && workbookRoom(open).state === 'room',
+  });
+  const split = isSplitView(splitWanted, offer);
   return (
     <>
       <ReactorSlot slot="root" />
@@ -224,6 +275,12 @@ export default function App({ config }: { config: CellsHostConfig }) {
       >
         <Box sx={{ fontWeight: 'bold' }}>Datalayer Cells</Box>
         <Box sx={{ flex: 1 }} />
+        <SplitViewToggle
+          offer={offer}
+          checked={split}
+          onChange={setSplitWanted}
+          unavailable="This workbook is in no room: only a workbook the server keeps is edited with others."
+        />
         <OpenWorkbook />
         <ReactorSlot slot="header" />
       </Box>
@@ -260,7 +317,7 @@ export default function App({ config }: { config: CellsHostConfig }) {
           <ReactorSlot slot="sidebar" />
         </Box>
         <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: page, py: page }}>
-          <MainSlot />
+          <MainSlot split={split} sync={config.sync} />
         </Box>
         {/* Where the agent's chat docks when "Sidebar panel" is picked in its
             header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and

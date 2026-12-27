@@ -181,6 +181,14 @@ What local sharing is, and is not:
   colour of its own. Two windows therefore show each other's selection on
   the grid and no avatar, as they are one person. `?as=Grace` in a window's
   address claims another name for it; nothing checks a name.
+- **Split view.** Signed in to Datalayer (the agent's sign-in), the header
+  offers **Split view** while a workbook of the server is open: the workbook
+  beside itself, the second side with a model and a connection of its own
+  to the room, as somebody else of the same name and colour. Each side
+  lists two people, both you, and draws the other side's selection on its
+  grid; an edit on one side reaches the other through the server. The
+  second side saves nothing: what is typed there is in the room, and is
+  written to the file with the first side's next own edit.
 - **The file stays the truth.** The interface saves the `.cells` file as it
   did (the page whose edit it is saves it), so `datalayer cells get`, `cat`
   and every other tool read what was saved. The first page to open a
