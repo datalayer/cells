@@ -20,7 +20,11 @@
  *
  * A workbook of the reader's spaces, opened here ({@link openSpaceWorkbook}),
  * joins the list as `space/<id>`; its edits are written back to its space, a
- * moment after they stop, and never to the backend.
+ * moment after they stop, and never to the backend. With the rooms of the
+ * spaces ({@link configureSpaceWorkbookRooms}) it is edited in its room on
+ * the space's service, with whoever else has it open: the room is what the
+ * workbook is, and what is written back to the space is the room's workbook
+ * as this page holds it, in step with the room, never a copy apart from it.
  *
  * An example opened as itself ({@link openWorkbookExample}) is shown as
  * `example/<id>`, read-only and outside the list: it is never renamed,
@@ -84,6 +88,21 @@ export interface SpaceOrigin {
   readonly artifact: string;
   /** Writes the workbook back to the space; none for a copy. */
   readonly write?: (workbook: CellsWorkbook) => Promise<void>;
+  /** The workbook is edited in its room on the space's service; who this page is in it. */
+  readonly room?: { readonly user: SpreadsheetRoomOptions['user'] };
+}
+
+/**
+ * What a host gives the store for the spreadsheets of a space to be rooms: a
+ * spreadsheet of that source then opens in its room, or not at all.
+ */
+export interface SpaceWorkbookRooms {
+  /** Whose artifacts these rooms are: the `source` of an artifact handed to the opener. */
+  readonly source: string;
+  /** The door of a spreadsheet's room, by the spreadsheet's id in its space. */
+  readonly door: (artifact: string) => Promise<RoomDoor>;
+  /** Who the person signed in is in a room, read when a spreadsheet opens; none: nobody is. */
+  readonly user: () => SpreadsheetRoomOptions['user'] | undefined;
 }
 
 /** Where the workbooks are kept, and what *New workbook* starts from. */
@@ -149,9 +168,24 @@ export function roomEndpoint(endpoint: string, door: string): string {
 }
 
 /**
+ * A door that answered an error: what it said, and its HTTP status, for a
+ * host that words each refusal itself (not shared, signed out, gone).
+ */
+export class RoomDoorRefusal extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'RoomDoorRefusal';
+    this.status = status;
+  }
+}
+
+/**
  * Ask a door for a spreadsheet's room: once when the spreadsheet opens and at a
  * reconnection that needs a new token, never per edit. The `endpoint` of the answer
  * is an address ({@link roomEndpoint}): the room is at `<endpoint>/spreadsheet/<id>`.
+ * An error status rejects with a {@link RoomDoorRefusal}.
  */
 export async function askRoomDoor(
   door: string,
@@ -166,8 +200,11 @@ export async function askRoomDoor(
     },
   );
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { detail?: string };
-    throw new Error(body.detail ?? `${response.status} ${response.statusText}`);
+    const body = (await response.json().catch(() => ({}))) as { detail?: string; message?: string };
+    throw new RoomDoorRefusal(
+      body.detail ?? body.message ?? `${response.status} ${response.statusText}`,
+      response.status,
+    );
   }
   const answer = (await response.json()) as Partial<RoomDoor>;
   if (
@@ -193,19 +230,39 @@ export async function doorCollaboration(
   user: SpreadsheetRoomOptions['user'],
   options: { readonly init?: RequestInit; readonly renew?: boolean } = {},
 ): Promise<SpreadsheetRoomOptions> {
-  const first = await askRoomDoor(door, roomId, options.init);
-  let unused: string | undefined = first.token;
+  return askedCollaboration(
+    () => askRoomDoor(door, roomId, options.init),
+    roomId,
+    user,
+    options.renew !== false,
+  );
+}
+
+/**
+ * The `collaboration` of a spreadsheet from how its door is asked: `ask` is called now,
+ * or `first` is what it already answered, and, with `renew`, `ask` is called again at
+ * each reconnection. Nothing else asks the door: not a render, not an edit.
+ */
+export async function askedCollaboration(
+  ask: () => Promise<RoomDoor>,
+  roomId: string,
+  user: SpreadsheetRoomOptions['user'],
+  renew = true,
+  first?: RoomDoor,
+): Promise<SpreadsheetRoomOptions> {
+  const answered = first ?? (await ask());
+  let unused: string | undefined = answered.token;
   const token = async () => {
     const held = unused;
     unused = undefined;
-    return held ?? (await askRoomDoor(door, roomId, options.init)).token;
+    return held ?? (await ask()).token;
   };
   return {
-    url: first.endpoint,
+    url: answered.endpoint,
     id: roomId,
-    token: options.renew === false ? first.token : token,
+    token: renew ? token : answered.token,
     user,
-    readOnly: first.access === 'view',
+    readOnly: answered.access === 'view',
   };
 }
 
@@ -226,8 +283,11 @@ export type WorkbookSaving = 'saved' | 'edited' | 'saving' | 'failed';
 export interface WorkbookListing {
   readonly id: string;
   readonly title: string;
-  /** For a workbook of a space: the space's name, and whether its edits are saved back to it. */
-  readonly space?: { readonly name: string; readonly saves: boolean };
+  /**
+   * For a workbook of a space: the space's name, whether its edits are saved back to it,
+   * and whether it is edited in its room on the space's service.
+   */
+  readonly space?: { readonly name: string; readonly saves: boolean; readonly room?: true };
 }
 
 interface State {
@@ -259,6 +319,8 @@ let state: State = { workbooks: [], open: null };
 const listeners = new Set<() => void>();
 let counter = 0;
 let backend: WorkbooksBackend | undefined;
+/** What makes the spreadsheets of a space rooms. */
+let spaceRooms: SpaceWorkbookRooms | undefined;
 /** What went wrong when the list was last asked for. */
 let listError: string | undefined;
 let loading = false;
@@ -289,7 +351,15 @@ function changed(): void {
       .filter((item) => item.source !== 'example')
       .map(({ id, title, space }) =>
         space
-          ? { id, title, space: { name: space.name, saves: space.write !== undefined } }
+          ? {
+              id,
+              title,
+              space: {
+                name: space.name,
+                saves: space.write !== undefined,
+                ...(space.room ? { room: true as const } : {}),
+              },
+            }
           : { id, title },
       ),
     open,
@@ -450,6 +520,14 @@ const save = (item: Item): Promise<void> => {
 export function configureWorkbooksBackend(next: WorkbooksBackend | undefined): void {
   backend = next;
   changed();
+}
+
+/**
+ * Make the spreadsheets of a space rooms (with `undefined`: copies, saved back when they
+ * can be). A spreadsheet of `source` opened from then on is edited in its room.
+ */
+export function configureSpaceWorkbookRooms(next: SpaceWorkbookRooms | undefined): void {
+  spaceRooms = next;
 }
 
 /**
@@ -733,18 +811,42 @@ const saveToSpace = (
  * again, it starts again from what the space holds. Its edits are written
  * back through the request's `write`; a request without one opens a copy.
  *
+ * With the rooms of its source ({@link configureSpaceWorkbookRooms}) it is
+ * edited in its room: the door is asked here, once, beside the read, and a
+ * door that refuses (not shared, signed out, gone) rejects with what it said:
+ * nothing is opened as a copy instead. The workbook read is what an empty
+ * room is seeded with; a room that holds a workbook replaces it. Somebody
+ * who may only view joins read-only, and writes nothing back.
+ *
  * Rejects with a sentence when the content is not a Cells workbook.
  */
 export async function openSpaceWorkbook(request: OpenArtifactRequest): Promise<string> {
-  let data: CellsWorkbook;
-  try {
-    data = validateWorkbook(await request.content.read());
-  } catch (failure) {
-    throw new Error(
-      `This spreadsheet is not a workbook Cells reads: ${failure instanceof Error ? failure.message : String(failure)}`,
-    );
-  }
+  const read = async (): Promise<CellsWorkbook> => {
+    try {
+      return validateWorkbook(await request.content.read());
+    } catch (failure) {
+      throw new Error(
+        `This spreadsheet is not a workbook Cells reads: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+    }
+  };
+  const rooms = spaceRooms?.source === request.source ? spaceRooms : undefined;
   const id = `${SPACE_COLLECTION}/${slugOf(request.id)}`;
+  let data: CellsWorkbook;
+  let room: Item['room'];
+  let user: SpreadsheetRoomOptions['user'] | undefined;
+  if (rooms === undefined) data = await read();
+  else {
+    user = rooms.user();
+    if (user === undefined)
+      throw new Error('Sign in to Datalayer to open this spreadsheet: it is edited in its room.');
+    const ask = () => rooms.door(request.id);
+    // The door beside the read: the room is known as soon as the workbook is.
+    const [door, workbook] = await Promise.all([ask(), read()]);
+    data = workbook;
+    // The token is renewed by the door at each reconnection: it lasts an hour.
+    room = { at: id, options: await askedCollaboration(ask, request.id, user, true, door) };
+  }
   const previous = items.get(id);
   if (previous !== undefined) clearTimeout(previous.timer);
   const write = request.content.write;
@@ -757,7 +859,9 @@ export async function openSpaceWorkbook(request: OpenArtifactRequest): Promise<s
       name: request.location?.name ?? request.location?.handle ?? 'Your space',
       artifact: request.id,
       ...(write ? { write: (workbook: CellsWorkbook) => write(workbook) } : {}),
+      ...(user !== undefined ? { room: { user } } : {}),
     },
+    ...(room !== undefined ? { room } : {}),
   });
   open = id;
   changed();
@@ -787,10 +891,13 @@ async function openRoom(item: Item, to: WorkbooksBackend, sync: WorkbooksSync): 
  * The room of a workbook, asked for the first time it is read: a workbook the
  * backend holds, when the backend has rooms, is edited in its room; any other
  * in the page alone. The door is asked once for each id a workbook is opened under.
+ * A workbook of a space in its room has what its door answered when it opened.
  */
 export function workbookRoom(id: string): WorkbookRoom {
   const item = items.get(id);
   const to = backend;
+  if (item?.space?.room !== undefined && item.room?.options !== undefined)
+    return (item.room.read ??= { state: 'room', collaboration: item.room.options });
   if (item === undefined || to?.sync === undefined || item.source !== 'server') return LOCAL_ROOM;
   if (item.room?.at !== id) {
     item.room = { at: id };
@@ -800,6 +907,43 @@ export function workbookRoom(id: string): WorkbookRoom {
   if (error !== undefined) return { state: 'refused', error };
   if (options === undefined) return JOINING_ROOM;
   return (item.room.read ??= { state: 'room', collaboration: options });
+}
+
+/**
+ * Who this page is in the room of a workbook: the backend's reader for a workbook it
+ * keeps, the person signed in for a workbook of a space; none for a workbook in no room.
+ */
+export function workbookRoomUser(id: string): SpreadsheetRoomOptions['user'] | undefined {
+  const item = items.get(id);
+  if (item?.space?.room !== undefined) return item.space.room.user;
+  return item?.source === 'server' ? backend?.sync?.user : undefined;
+}
+
+/**
+ * What one more connection joins the room of a workbook with, as `user` (the second
+ * side of a split view: the same person under an id of its own). The door is asked
+ * once, now, for this connection: the backend's for a workbook it keeps, the space's
+ * for a workbook of a space. Rejects with what the door refused, and for a workbook
+ * that is in no room.
+ */
+export async function joinWorkbookRoomAgain(
+  id: string,
+  user: SpreadsheetRoomOptions['user'],
+): Promise<SpreadsheetRoomOptions> {
+  const item = items.get(id);
+  if (item?.space?.room !== undefined) {
+    const rooms = spaceRooms;
+    const artifact = item.space.artifact;
+    if (rooms === undefined) throw new Error(`The room of '${id}' is no longer offered here.`);
+    return askedCollaboration(() => rooms.door(artifact), artifact, user);
+  }
+  const to = backend;
+  if (item === undefined || to?.sync === undefined || item.source !== 'server')
+    throw new Error(`The workbook '${id}' is in no room.`);
+  // As the first connection: one token for the life of this connection.
+  return doorCollaboration(new URL(to.sync.door, to.url).href, workbookRoomId(id), user, {
+    renew: false,
+  });
 }
 
 /** The model of a workbook, made on the platform the first time it is asked for. */
@@ -816,27 +960,51 @@ export function workbookModel(id: string, platform: ReactorPlatform): CellsModel
     item.model = model;
     // The listeners run as the grid changes: the state is told after, outside of a render.
     const spaceWrite = item.space?.write;
+    const spaceRoom = item.space?.room !== undefined;
     let joined = false;
-    if (item.source === 'server' || spaceWrite !== undefined)
+    if (item.source === 'server' || spaceWrite !== undefined) {
+      // In a room of a space, the workbook written back is the room's, as this page holds it
+      // in step with the room: a page that lost its connection holds a copy the others may be
+      // ahead of, and writes nothing until it is in step again.
+      const inStep = (): boolean =>
+        !spaceRoom ||
+        (model.collaboration?.status === 'connected' && model.collaboration.synced === true);
+      let waiting = false;
+      const later = (): void => {
+        clearTimeout(item.timer);
+        item.timer = setTimeout(() => {
+          if (!inStep()) {
+            item.timer = undefined;
+            waiting = true;
+            return;
+          }
+          void (spaceWrite ? saveToSpace(item, spaceWrite) : save(item));
+        }, SAVE_DELAY_MS);
+      };
+      if (spaceRoom)
+        model.subscribeCollaboration(() => {
+          if (!waiting || items.get(item.id) !== item || model.readOnly || !inStep()) return;
+          waiting = false;
+          later();
+        });
       model.subscribe((tx) => {
         if (items.get(item.id) !== item) return;
         // In a room: what the others changed is theirs to save. The room's content, taken at
         // the join, is saved once, so the file follows the room; a view-only page saves nothing.
         if (tx.label === 'access' || model.readOnly) return;
         if (tx.origin === 'remote') {
-          if (joined) return;
+          // In a room of a space the file is written when somebody edits, here or there:
+          // joining the room is no edit.
+          if (joined || spaceRoom) return;
           joined = true;
         }
-        clearTimeout(item.timer);
-        item.timer = setTimeout(
-          () => void (spaceWrite ? saveToSpace(item, spaceWrite) : save(item)),
-          SAVE_DELAY_MS,
-        );
+        later();
         if (item.saving !== 'edited') {
           item.saving = 'edited';
           queueMicrotask(changed);
         }
       });
+    }
   }
   return item.model;
 }
@@ -862,6 +1030,7 @@ export function resetWorkbooks(): void {
   open = null;
   counter = 0;
   backend = undefined;
+  spaceRooms = undefined;
   listError = undefined;
   loading = false;
   examples = [];

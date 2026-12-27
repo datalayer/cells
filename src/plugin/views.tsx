@@ -145,9 +145,11 @@ export function WorkbookList(): JSX.Element {
                 onClick={() => openWorkbook(w.id)}
                 title={
                   w.space
-                    ? w.space.saves
-                      ? `From ${w.space.name}: edits are saved back to it`
-                      : `A copy from ${w.space.name}: edits stay in this page`
+                    ? w.space.room
+                      ? `From ${w.space.name}: edited in its room, with whoever else has it open`
+                      : w.space.saves
+                        ? `From ${w.space.name}: edits are saved back to it`
+                        : `A copy from ${w.space.name}: edits stay in this page`
                     : undefined
                 }
               >

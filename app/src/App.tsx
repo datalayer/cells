@@ -17,7 +17,9 @@
  * through their own commands, once the person signs in to Datalayer. The
  * plugins manager switches it and every other plugin off and on. Signed in,
  * the spaces plugin lists their spaces in the sidebar, and a spreadsheet of
- * one opens here as a workbook; the agent lists and opens them too, through
+ * one opens here as a workbook, in its room on Datalayer
+ * (`DATALAYER_WORKBOOK_ROOMS`): edited with whoever else has it open, there
+ * or in the Datalayer editor. The agent lists and opens them too, through
  * the spaces plugin's tools.
  *
  * The address and the open workbook are kept in step: `/cells/<id>` opens
@@ -26,7 +28,8 @@
  * Signed in to Datalayer, the header offers "Split view" while a workbook is
  * open: the workbook beside itself, on a second connection to its room
  * (`SecondPane`), so one person sees what two collaborators see of each
- * other. Off, nothing of it is mounted.
+ * other. The room is the server's for a workbook it keeps, the space's for
+ * a workbook of a space. Off, nothing of it is mounted.
  */
 
 import {
@@ -52,6 +55,7 @@ import {
   openWorkbookExample,
   useWorkbooksState,
   workbookRoom,
+  workbookRoomUser,
   type WorkbooksSync,
 } from '@datalayer/cells/plugin';
 import { Box } from '@datalayer/primer-addons';
@@ -74,6 +78,7 @@ import { Button, Flash, Text } from '@primer/react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import starterWorkbook from '../../src/embed/starterWorkbook.json';
 import { CELLS_AGENT } from './agent';
+import { DATALAYER_WORKBOOK_ROOMS } from './datalayerRooms';
 import { FrontPage } from './FrontPage';
 import { SecondPane } from './SecondPane';
 
@@ -112,6 +117,8 @@ const createReactor = (config: CellsHostConfig) =>
       listOrder: 0,
       // A workbook open in several windows is edited in all of them at once.
       ...(config.sync !== undefined ? { sync: config.sync } : {}),
+      // The spreadsheets of the reader's Datalayer spaces, each in its room.
+      spaces: DATALAYER_WORKBOOK_ROOMS,
     }),
     CellsChartsPlugin,
     configurePlugin(PageAgentPlugin, {
@@ -121,8 +128,8 @@ const createReactor = (config: CellsHostConfig) =>
       mcpServer: config.mcpServer,
     }),
     // The reader's Datalayer spaces, under the workbooks: a tree or a list of
-    // what each holds, and a spreadsheet of a space opened here — saved back
-    // to it — once they sign in (the same session as the agent's).
+    // what each holds, and a spreadsheet of a space opened here, in its
+    // room, once they sign in (the same session as the agent's).
     SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
@@ -197,12 +204,15 @@ function OpenWorkbook() {
 }
 
 /** The open workbook, filling the page (beside itself in a split view), or the front page while none is. */
-function MainSlot({ split, sync }: { split: boolean; sync: WorkbooksSync | undefined }) {
+function MainSlot({ split }: { split: boolean }) {
   const { open, error, workbooks } = useWorkbooksState();
-  // Who the person is on each side of a split view: made once per page.
+  // Who the person is in the open workbook's room (the server's reader, or
+  // who is signed in to Datalayer for a workbook of a space), on each side
+  // of a split view: made once per workbook opened.
+  const user = open !== null ? workbookRoomUser(open) : undefined;
   const people = useMemo(
-    () => (sync !== undefined ? { first: sync.user, second: splitViewUser(sync.user) } : undefined),
-    [sync],
+    () => (user !== undefined ? { first: user, second: splitViewUser(user) } : undefined),
+    [user],
   );
   if (open === null) return <FrontPage />;
   return (
@@ -217,14 +227,14 @@ function MainSlot({ split, sync }: { split: boolean; sync: WorkbooksSync | undef
       {error && <Flash variant="danger">{error}</Flash>}
       <Box sx={{ flex: 1, minHeight: 0 }}>
         <SplitView
-          split={split && sync !== undefined}
+          split={split && user !== undefined}
           people={people}
           second={() =>
-            sync !== undefined ? (
+            user !== undefined ? (
               <SecondPane
                 id={open}
                 title={workbooks.find((w) => w.id === open)?.title ?? open}
-                sync={sync}
+                user={user}
               />
             ) : null
           }
@@ -246,8 +256,8 @@ export default function App({ config }: { config: CellsHostConfig }) {
   const page = open === null ? [3, 3, 4] : 3;
   // The split view: asked for with the header's toggle, and offered to who
   // is signed in to Datalayer (the session of the agent and the spaces)
-  // while the open workbook is in a room. The store tells when the room's
-  // door answered: this is read again then.
+  // while the open workbook is in a room: the server's, or its space's.
+  // The store tells when the room's door answered: this is read again then.
   const [splitWanted, setSplitWanted] = useState(false);
   const signedIn = useSyncExternalStore(datalayerSpaces.subscribe, signedInNow);
   const offer = splitViewOffer({
@@ -279,7 +289,7 @@ export default function App({ config }: { config: CellsHostConfig }) {
           offer={offer}
           checked={split}
           onChange={setSplitWanted}
-          unavailable="This workbook is in no room: only a workbook the server keeps is edited with others."
+          unavailable="This workbook is in no room: a workbook the server keeps, or a spreadsheet of your Datalayer spaces, is edited with others."
         />
         <OpenWorkbook />
         <ReactorSlot slot="header" />
@@ -317,7 +327,7 @@ export default function App({ config }: { config: CellsHostConfig }) {
           <ReactorSlot slot="sidebar" />
         </Box>
         <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: page, py: page }}>
-          <MainSlot split={split} sync={config.sync} />
+          <MainSlot split={split} />
         </Box>
         {/* Where the agent's chat docks when "Sidebar panel" is picked in its
             header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and

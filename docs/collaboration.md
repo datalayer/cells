@@ -182,7 +182,8 @@ What local sharing is, and is not:
   the grid and no avatar, as they are one person. `?as=Grace` in a window's
   address claims another name for it; nothing checks a name.
 - **Split view.** Signed in to Datalayer (the agent's sign-in), the header
-  offers **Split view** while a workbook of the server is open: the workbook
+  offers **Split view** while a workbook of the server, or a spreadsheet of
+  one of your Datalayer spaces (below), is open: the workbook
   beside itself, the second side with a model and a connection of its own
   to the room, as somebody else of the same name and colour. Each side
   lists two people, both you, and draws the other side's selection on its
@@ -202,6 +203,38 @@ What local sharing is, and is not:
   A file changed while pages have it open is overwritten by their next
   save, as before.
 - **A file that cannot be written** is a view-only room.
+
+### A spreadsheet of a Datalayer space
+
+Signed in to Datalayer, the sidebar lists your spaces, and a spreadsheet of
+one opens in `cells server` **in its room on Datalayer**: the room the
+Datalayer editor joins, behind the door above
+(`GET /api/spacer/v1/sync/spreadsheet/{uid}`, asked as you). Whoever else
+has it open, there or here, edits the same workbook, with selections and
+collaborators, and **Split view** shows it beside itself on a second
+connection to that room.
+
+- **Opening** asks the door once, beside the read of the spreadsheet, then
+  joins the room. The workbook read seeds an empty room; a room that holds a
+  workbook replaces it. The grid is drawn once the room is joined.
+- **The room is the workbook.** Datalayer keeps the room as it is typed.
+  What is written back to the space (the copy readers, the Library and
+  agents see) is the room's workbook as this page holds it, a moment after
+  your own edit, and only while the page is in step with the room: a page
+  that lost its connection writes nothing until it is back, so a copy that
+  fell behind never overwrites what the others typed. Joining a room, and
+  what the others type, write nothing from here.
+- **View only.** If the spreadsheet is shared with you to view, the grid is
+  read-only on both sides of a split view and says so; nothing is written
+  back.
+- **Refused.** If the spreadsheet is not shared with you, if your session
+  has ended, or if the room cannot be reached, the page says why and opens
+  nothing: the spreadsheet is never edited as an unsynced copy instead.
+
+A host builds the same with `cellsShellPlugins({ spaces })`:
+`datalayerWorkbookRooms({ spacerUrl, token, user })` is the rooms of the
+Datalayer spaces. Without `spaces`, a spreadsheet of a space is a copy, each
+change saved back to the space.
 
 ## Python
 

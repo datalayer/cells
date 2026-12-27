@@ -43,6 +43,7 @@ import { CellsWorkbookBarPlugin } from './workbookBar.js';
 import {
   beginNewWorkbook,
   closeWorkbook,
+  configureSpaceWorkbookRooms,
   configureWorkbookExamples,
   configureWorkbooksBackend,
   createWorkbook,
@@ -54,6 +55,7 @@ import {
   removeWorkbook,
   renameWorkbook,
   startWorkbook,
+  type SpaceWorkbookRooms,
   type WorkbookExample,
   type WorkbooksSync,
 } from './store.js';
@@ -64,7 +66,8 @@ export const CELLS_PLUGIN_NAME = '@datalayer/cells';
 
 /**
  * What `CellsPlugin` opens of the reader's spaces: their spreadsheets, as
- * workbooks of the list, their edits saved back to the space. Contributed to
+ * workbooks of the list, each in its room when the plugin was given the
+ * spaces' rooms (`spaces`), their edits saved back to the space. Contributed to
  * the reactor's `ArtifactOpeners` point, which the spaces plugin hands an
  * artifact to.
  */
@@ -102,6 +105,12 @@ export interface CellsPluginConfig {
   starter?: CellsWorkbook;
   /** The backend's rooms (their door, and who this page is in them): its workbooks are then edited by every page showing them. */
   sync?: WorkbooksSync;
+  /**
+   * The rooms of the spreadsheets of a space (`datalayerWorkbookRooms` for the Datalayer
+   * spaces): a spreadsheet of that source then opens in its room, edited with whoever else
+   * has it open, or not at all. Without it, it is a copy saved back to its space.
+   */
+  spaces?: SpaceWorkbookRooms;
   /** The examples *New workbook* offers beside the starter, such as `CELLS_EXAMPLE_WORKBOOKS`; none by default. */
   examples: readonly WorkbookExample[];
   /** Where the *New workbook* dialog mounts: a slot the host renders once, at the root. */
@@ -129,6 +138,7 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
     backendUrl: undefined,
     starter: undefined,
     sync: undefined,
+    spaces: undefined,
     examples: [],
     dialogSlot: 'root',
   },
@@ -227,6 +237,7 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
         { id: 'spreadsheets-view' },
       );
     configureWorkbookExamples(config.examples);
+    configureSpaceWorkbookRooms(config.spaces);
     if (config.backendUrl !== undefined) {
       configureWorkbooksBackend({
         url: config.backendUrl,
@@ -286,6 +297,7 @@ export {
 } from './points.js';
 export * from './workbookBar.js';
 export * from './store.js';
+export * from './spaceRooms.js';
 export * from './transfer.js';
 export { NewWorkbookDialog, WorkbookBar, WorkbookList, WorkbookView } from './views.js';
 export default CellsPlugin;

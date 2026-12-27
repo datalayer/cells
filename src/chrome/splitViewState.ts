@@ -41,7 +41,9 @@ export const splitViewUser = <U extends SplitViewUser>(user: U): U => ({
  * What the page offers of the split view: no toggle (`hidden`: nobody is
  * signed in, or no workbook is open), a toggle that cannot be switched
  * (`unavailable`: the open workbook is in no room) or one that can
- * (`available`).
+ * (`available`). A room is the server's, for a workbook it keeps, or the
+ * spreadsheet's own on its space's service, for a workbook of a space: both
+ * are offered alike.
  */
 export type SplitViewOffer = 'hidden' | 'unavailable' | 'available';
 
@@ -50,7 +52,7 @@ export const splitViewOffer = (page: {
   readonly signedIn: boolean;
   /** A workbook is open. */
   readonly open: boolean;
-  /** The open workbook is in a room. */
+  /** The open workbook is in a room: the server's, or its space's. */
   readonly room: boolean;
 }): SplitViewOffer =>
   !page.signedIn || !page.open ? 'hidden' : page.room ? 'available' : 'unavailable';

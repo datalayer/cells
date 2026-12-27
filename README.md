@@ -154,8 +154,14 @@ datalayer cells charts ls budget.cells
 `cells server` also shows the reader's Datalayer spaces in its sidebar
 (the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`):
 once signed in, browse them as a tree or a list and open a spreadsheet; the
-plugin contributes the opener for `spreadsheet` artifacts, and each change is
-saved back to the space. Removing it from the list leaves the space as it is.
+plugin contributes the opener for `spreadsheet` artifacts. A spreadsheet of a
+space is edited in its room on Datalayer, with whoever else has it open (in
+the Datalayer editor or here), and **Split view** shows it beside itself; the
+workbook written back to the space is the room's. If it is shared with you to
+view only it opens read-only; if it is not shared with you, or its room
+cannot be reached, the page says why and opens nothing. See
+[docs/collaboration.md](docs/collaboration.md). Removing it from the list
+leaves the space as it is.
 
 *New workbook* in `cells server` asks for a name and what to start from: the
 starter (the table and chart `cells new` writes), or a copy of an example: a

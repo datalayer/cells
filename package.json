@@ -159,6 +159,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
     "@datalayer/agent-runtimes": "^1.13.89",
+    "@datalayer/core": "^1.3.7",
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.21",
     "@datalayer/loro-sync": "^2.0.0",

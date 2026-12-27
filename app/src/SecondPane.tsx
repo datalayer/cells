@@ -8,6 +8,9 @@
  * The second side of the split view: the open workbook once more, in a grid
  * of its own, on a connection of its own to the workbook's room.
  *
+ * The room is the local server's for a workbook it keeps, and the
+ * spreadsheet's room on Datalayer for a workbook of a space.
+ *
  * Nothing is shared with the first side but the room's server: this side
  * has a model of its own, asks the door for itself (its own token), joins
  * the room for itself (its own Loro document, websocket and presence) and
@@ -20,7 +23,8 @@
  *
  * It is a view of the room and nothing more: it is not in the catalog, it
  * saves nothing (the first side's model does), and the agent's tools do not
- * work on it.
+ * work on it. In a room that only lets the person view, it is read-only as
+ * the first side is, and says so.
  *
  * Mounted while the view is split, and only then: unmounted, its room is
  * closed and its presence withdrawn.
@@ -33,29 +37,26 @@ import {
   SheetTabs,
   splitViewUser,
 } from '@datalayer/cells/chrome';
-import {
-  doorCollaboration,
-  workbookModel,
-  workbookRoomId,
-  type WorkbooksSync,
-} from '@datalayer/cells/plugin';
+import { joinWorkbookRoomAgain, workbookModel } from '@datalayer/cells/plugin';
 import { Box } from '@datalayer/primer-addons';
 import { useReactorPlatform } from '@datalayer/reactor/react';
 import { Flash, Text } from '@primer/react';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 /** What a door's answer makes: what a `<Spreadsheet>` joins a room with. */
-type RoomOptions = Awaited<ReturnType<typeof doorCollaboration>>;
+type RoomOptions = Awaited<ReturnType<typeof joinWorkbookRoomAgain>>;
+/** Who a connection is in a room. */
+type RoomUser = RoomOptions['user'];
 
 export interface SecondPaneProps {
   /** The open workbook. */
   readonly id: string;
   readonly title: string;
-  /** The workbooks' rooms: their door, and who this page is in them. */
-  readonly sync: WorkbooksSync;
+  /** Who the person is in the workbook's room, on the first side. */
+  readonly user: RoomUser;
 }
 
-export function SecondPane({ id, title, sync }: SecondPaneProps) {
+export function SecondPane({ id, title, user }: SecondPaneProps) {
   const platform = useReactorPlatform();
   // The first side, followed until it holds what the room holds.
   const first = workbookModel(id, platform);
@@ -73,13 +74,9 @@ export function SecondPane({ id, title, sync }: SecondPaneProps) {
   useEffect(() => {
     if (ready !== id) return undefined;
     let current = true;
-    doorCollaboration(
-      new URL(sync.door, window.location.origin).href,
-      workbookRoomId(id),
-      splitViewUser(sync.user),
-      // As the first side: one token for the life of this connection.
-      { renew: false },
-    ).then(
+    // The door of the workbook's room (the server's, or its space's), asked
+    // once for this connection, as the second connection of the person.
+    joinWorkbookRoomAgain(id, splitViewUser(user)).then(
       (options) => {
         if (current) setRoom({ id, options });
       },
@@ -91,7 +88,7 @@ export function SecondPane({ id, title, sync }: SecondPaneProps) {
     return () => {
       current = false;
     };
-  }, [ready, id, sync]);
+  }, [ready, id, user]);
   const here = room?.id === id ? room : undefined;
   return (
     <Box
