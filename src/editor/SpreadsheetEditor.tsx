@@ -26,6 +26,7 @@
  * @module editor/SpreadsheetEditor
  */
 
+import { Box } from '@datalayer/primer-addons';
 import { ActionList, ActionMenu, Button, Flash, Spinner, ThemeProvider } from '@primer/react';
 import {
   forwardRef,
@@ -41,7 +42,9 @@ import {
 import { CellsChartsPlugin } from '../charts/index.js';
 import { FormulaBar } from '../chrome/FormulaBar.js';
 import { SheetTabs } from '../chrome/SheetTabs.js';
+import { CollaborationStatus } from '../chrome/CollaborationStatus.js';
 import { Toolbar } from '../chrome/Toolbar.js';
+import type { Collaboration } from '../collab/room.js';
 import {
   CELLS_FILE_EXTENSION,
   CELLS_FILE_MEDIA_TYPE,
@@ -104,7 +107,12 @@ export interface SpreadsheetEditorProps {
   readonly files?: boolean;
   /** The name downloads are given, without its extension; `workbook` by default. */
   readonly fileName?: string;
-  /** A line above the grid: the collaboration room's state, say. */
+  /**
+   * The spreadsheet's room (`<Spreadsheet>`'s `collaboration`): a room of `@datalayer/loro-sync`
+   * the host joined, or the options to join one. The toolbar then shows who else is there.
+   */
+  readonly collaboration?: Collaboration;
+  /** A line above the grid: what the host has to say of the workbook. */
   readonly status?: ReactNode;
   /** More actions at the end of the editor's bar. */
   readonly actions?: ReactNode;
@@ -141,6 +149,7 @@ function HeldSpreadsheetEditor({
   hideSave = false,
   files = true,
   fileName = 'workbook',
+  collaboration,
   status,
   actions,
   'aria-label': label = 'Spreadsheet',
@@ -160,12 +169,17 @@ function HeldSpreadsheetEditor({
   changed.current = onChange;
   useEffect(
     () =>
-      model.subscribe(() => {
+      model.subscribe((tx) => {
+        // A room saying what this peer may do changes nothing of the workbook.
+        if (tx.label === 'access') return;
         setDirty(true);
         changed.current?.(model);
       }),
     [model],
   );
+  // A room may turn the workbook read-only, or back: the bar and the toolbar follow.
+  const [, setAccess] = useState(0);
+  useEffect(() => model.subscribeCollaboration(() => setAccess((n) => n + 1)), [model]);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!onSave) return false;
@@ -356,12 +370,22 @@ function HeldSpreadsheetEditor({
             overflow: 'hidden',
           }}
         >
-          {!model.readOnly && (
+          {model.readOnly ? (
+            // Nothing to format; who else is there, and why nothing can be typed.
+            <Box sx={{ display: 'flex', p: 1 }}>
+              <CollaborationStatus />
+            </Box>
+          ) : (
             <Toolbar onError={(message) => tell({ message, variant: 'error' })} />
           )}
           <FormulaBar />
           <div style={{ flex: 1, minHeight: 0 }}>
-            <Spreadsheet model={model} aria-label={label} zoom={zoom} />
+            <Spreadsheet
+              model={model}
+              aria-label={label}
+              zoom={zoom}
+              {...(collaboration !== undefined ? { collaboration } : {})}
+            />
           </div>
           <SheetTabs />
           <StatusBar zoom={zoom} onZoom={setZoom} />

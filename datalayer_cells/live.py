@@ -17,8 +17,8 @@ kernel holds:
   the page sends ``CellsWorkbook`` JSON over the comm and applies the writes the
   kernel sends back. The same API, one format less faithful.
 
-The transports (``datalayer_cells.transport``) feed a store its updates and
-carry its own out.
+The transports (``datalayer_cells.transport``: a room of loro-sync, or the
+page's Jupyter comm) feed a store its updates and carry its own out.
 """
 
 from __future__ import annotations
@@ -223,6 +223,8 @@ class LoroStore(Store):
         self.doc = doc if doc is not None else _loro.LoroDoc()
         self.limits = dict(DEFAULT_LIMITS, **(limits or {}))
         self._listeners: list[Callable[[], None]] = []
+        #: Whether writes are refused: a room that only lets this peer view sets it.
+        self.read_only: Callable[[], bool] = lambda: False
         # loro-py keeps a subscription while its callback answers True.
         self._sub = self.doc.subscribe_root(lambda _event: self._changed())
 
@@ -237,6 +239,14 @@ class LoroStore(Store):
         # An id listed twice (two peers putting one sheet back concurrently) is one sheet, as in the binding.
         ids = list(dict.fromkeys(x for x in self.doc.get_movable_list("sheets").get_value() if isinstance(x, str)))
         return ids or [EMPTY_SHEET]
+
+    def has_sheets(self) -> bool:
+        """Whether the document holds a workbook (a sheet at least), rather than nothing yet."""
+        return len(self.doc.get_movable_list("sheets")) > 0
+
+    def _writable(self) -> None:
+        if self.read_only():
+            raise PermissionError("This room only lets this peer view: nothing is written.")
 
     def sheet_name(self, sheet: str) -> str:
         name = self.doc.get_map(f"sheet:{sheet}").get_value().get("name")
@@ -279,6 +289,7 @@ class LoroStore(Store):
     # -- writing
 
     def write(self, sheet: str, cells: dict[tuple[int, int], Value], origin: str) -> None:
+        self._writable()
         rows = self._order(sheet, "rows")
         cols = self._order(sheet, "cols")
         table = self.doc.get_map(f"cells:{sheet}")
@@ -466,6 +477,7 @@ class LoroStore(Store):
 
     def write_chart(self, sheet: str, before: dict[str, Any] | None, after: dict[str, Any], origin: str) -> None:
         """A chart's fields into its map, field by field (two peers changing different fields both keep theirs), as the binding's ``#writeChart``."""
+        self._writable()
         charts = self.doc.get_map(f"charts:{sheet}")
         if before is None:
             m = charts.insert_container(after["id"], _loro.LoroMap())
@@ -505,6 +517,7 @@ class LoroStore(Store):
         self.doc.commit()
 
     def delete_chart(self, sheet: str, chart_id: str, origin: str) -> None:
+        self._writable()
         self.doc.get_map(f"charts:{sheet}").delete(chart_id)
         self.doc.set_next_commit_message(origin)
         self.doc.commit()

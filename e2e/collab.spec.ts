@@ -8,8 +8,9 @@ import { spawn } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * C6-04: presence across two pages, two users in one room of the rooms
- * server (`scripts/collab-server.mjs`, started here on a free port). Each page
+ * C6-04: presence across two pages, two users in one spreadsheet room of the
+ * rooms server (`scripts/collab-server.mjs`, loro-sync's relay, started here
+ * on a free port). Each page
  * shows the other user's selection, in the other user's colour, within the
  * collab budget (§4: a remote change painted ≤ 50 ms after its update
  * arrives); `collab.remotePaintMs` is measured on a single-cell change.
@@ -23,7 +24,7 @@ type CollabWindow = {
   cellsCollab: {
     model: {
       remotePresence: readonly {
-        user: { name: string; color: string };
+        user: { id: string; name: string; color: string };
         active: { row: number; col: number };
         editing?: { row: number; col: number };
       }[];
@@ -36,7 +37,7 @@ type CollabWindow = {
 
 let rooms: Rooms;
 test.beforeAll(async () => {
-  // Its own process: loro-sync's server logs every message, which stays out of the report.
+  // Its own process, as a host's rooms server is.
   const child = spawn(process.execPath, ['scripts/collab-server.mjs'], {
     env: { ...process.env, PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit'],

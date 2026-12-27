@@ -16,7 +16,7 @@
  * left out of the Python side's comparison).
  *
  * Needs a Python with `loro` and the package's dependencies (`pip install -e
- * '.[live]'`): `CELLS_PYTHON` names it (`python3` by default); without one the
+ * .`): `CELLS_PYTHON` names it (`python3` by default); without one the
  * test says so and skips. `CELLS_MONKEY_PY_ROUNDS` (2,000 by default) and
  * `CELLS_MONKEY_SEED` set the party, as for the TypeScript-only one.
  */
@@ -42,7 +42,7 @@ const ready =
   spawnSync(PYTHON, ['-c', 'import loro, datalayer_cells.live'], { cwd: ROOT }).status === 0;
 if (!ready)
   console.log(
-    `monkey party with a Python peer: skipped, ${PYTHON} has no loro or datalayer_cells (pip install -e '.[live]', or set CELLS_PYTHON)`,
+    `monkey party with a Python peer: skipped, ${PYTHON} has no loro or datalayer_cells (pip install -e ., or set CELLS_PYTHON)`,
   );
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');

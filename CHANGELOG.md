@@ -9,6 +9,45 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## Unreleased
+
+### Changed
+
+- **Collaboration is a room of `@datalayer/loro-sync`.** `<Spreadsheet>` and
+  `<SpreadsheetEditor>` take one `collaboration` prop: a `Room`
+  (`joinRoom({kind: 'spreadsheet', …})`), the options to join one
+  (`{url, id, token, user}`), or nothing for a local spreadsheet. One
+  websocket carries the document and the presence. `@datalayer/cells/collab`
+  exports `bindRoom(model, collaboration)`, `joinSpreadsheetRoom`,
+  `publishPresence`, `isRoom` and `bridgeDocs`; the earlier provider
+  (`joinRoom` returning a provider, `RoomProvider`, `cellsWsCollabPlugin`,
+  `CELLS_WS_COLLAB_PLUGIN`) is gone, with no replacement names.
+- **Presence**: each peer's ranges and active cell are drawn in its colour
+  with its name, on the overlay only; the toolbar ends with the
+  collaborators (`CollaborationStatus`, primer-addons' `Collaborators`), and
+  clicking one goes to their active cell. `useCollaboration()` gives the
+  same to a host's own chrome. `RemotePeer` carries the user's id, avatar,
+  `focused` and `self`.
+- **A view-only room is read-only**: `model.readOnly` follows the room's
+  access (`model.collaboration`), the grid says so, and a read-only grid
+  tells a screen reader why a typed key did nothing. Until the first sync
+  the grid is read-only too.
+- **Seeding is idempotent**: two peers arriving together in an empty room
+  leave one default sheet. In a room, undo and redo are the shared
+  document's (`model.setHistory`).
+- **`datalayer cells server` shares its workbooks**: a workbook open in
+  several windows is edited in all of them. Rooms are served by loro-sync's
+  `RoomServer` under `/api/cells/v1/sync` (a door of the cloud's shape, and
+  the websocket), kept in `<cells dir>/.sync`. `--user` and
+  `$DATALAYER_CELLS_USER` name who the pages are for each other. See
+  `docs/collaboration.md` for what local sharing is.
+- **Python**: `datalayer_cells.join(url, room_id, token, user=…)` joins a
+  spreadsheet room over `loro_sync.client.RoomClient`
+  (`datalayer_cells.transport.RoomPeer`: `select`, `peers`, `read_only`,
+  `close`); the package's own websocket client (`RoomClient`) is gone.
+  `loro-sync` is a dependency; the `live` extra is gone
+  (`pip install datalayer-cells`).
+
 ## 1.0.13
 
 - The release of 1.0.12 did not publish (the file helpers had no entry in the React parity map); 1.0.13 is its content.

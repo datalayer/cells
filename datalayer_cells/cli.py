@@ -203,6 +203,11 @@ def server(
     ui: bool = typer.Option(True, "--ui/--no-ui", help="Serve the built interface at /."),
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
+    user: Optional[str] = typer.Option(
+        None,
+        "--user",
+        help="The name pages editing one workbook show for each other; $DATALAYER_CELLS_USER, else your user name.",
+    ),
 ) -> None:
     """Serve the workbooks API and the Cells interface, optionally opening one workbook.
 
@@ -210,6 +215,11 @@ def server(
     The agent beside the workbooks gets a code sandbox: a Jupyter kernel on
     this machine, working in the folder the command runs in; and an MCP
     server at /mcp whose tools list, read and write the files of that folder.
+
+    A workbook open in several windows is edited in all of them at once: each
+    shows the others' cells and selections. There are no accounts: whoever
+    reaches this port (this machine only, unless --host says otherwise) can
+    open and edit every workbook.
     """
     from reactor.host import run_reactor_host
     from reactor_mcp_server import local_mcp_line
@@ -242,7 +252,12 @@ def server(
     with _serving_sandbox(host) as sandbox:
         # The agent's MCP server works in the sandbox's folder: loopback only, as it.
         application = create_app(
-            with_ui=ui, cells_dir=cells_dir, opened=opened, sandbox=sandbox, files_root=sandbox.root
+            with_ui=ui,
+            cells_dir=cells_dir,
+            opened=opened,
+            sandbox=sandbox,
+            files_root=sandbox.root,
+            user=user,
         )
         typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
         typer.secho(f"Datalayer Cells on {url}", fg=typer.colors.GREEN, err=True)

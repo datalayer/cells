@@ -39,6 +39,7 @@ import {
   openWorkbook,
   openWorkbookExample,
   useWorkbooksState,
+  type WorkbooksSync,
 } from '@datalayer/cells/plugin';
 import { Box } from '@datalayer/primer-addons';
 import {
@@ -69,6 +70,8 @@ export interface CellsHostConfig {
   readonly sandbox?: PageAgentSandbox;
   /** The MCP server `cells server` serves the agent at `/mcp`: the file tools of its folder. */
   readonly mcpServer?: PageAgentMcpServer;
+  /** The workbooks' rooms `cells server` serves: their door, and who this page is in them. */
+  readonly sync?: WorkbooksSync;
 }
 
 /**
@@ -87,6 +90,8 @@ const createReactor = (config: CellsHostConfig) =>
       examples: CELLS_EXAMPLE_WORKBOOKS,
       // Above the plugins manager, as the decks and the documents are.
       listOrder: 0,
+      // A workbook open in several windows is edited in all of them at once.
+      ...(config.sync !== undefined ? { sync: config.sync } : {}),
     }),
     CellsChartsPlugin,
     configurePlugin(PageAgentPlugin, {

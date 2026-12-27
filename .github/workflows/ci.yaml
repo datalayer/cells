@@ -60,7 +60,7 @@ jobs:
       # The live workbook's e2e (e2e/liveWorkbook.spec.ts) runs code cells on a local Jupyter
       # server's kernel, which imports datalayer_cells and pandas.
       - name: The Python peer of the monkey party, and the kernel of the code cells' e2e
-        run: python -m pip install -e ".[live]" jupyter-server ipykernel pandas
+        run: python -m pip install -e "." jupyter-server ipykernel pandas
 
       - name: Test
         run: npm test

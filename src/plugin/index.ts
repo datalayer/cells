@@ -55,6 +55,7 @@ import {
   renameWorkbook,
   startWorkbook,
   type WorkbookExample,
+  type WorkbooksSync,
 } from './store.js';
 import { NewWorkbookDialog, WorkbookList, WorkbookView } from './views.js';
 
@@ -99,6 +100,8 @@ export interface CellsPluginConfig {
   backendUrl?: string;
   /** What *New workbook* starts from, with a backend; an empty sheet without it. The create command's is empty unless it names an example. */
   starter?: CellsWorkbook;
+  /** The backend's rooms (their door, and who this page is in them): its workbooks are then edited by every page showing them. */
+  sync?: WorkbooksSync;
   /** The examples *New workbook* offers beside the starter, such as `CELLS_EXAMPLE_WORKBOOKS`; none by default. */
   examples: readonly WorkbookExample[];
   /** Where the *New workbook* dialog mounts: a slot the host renders once, at the root. */
@@ -125,6 +128,7 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
     shellViewOrder: 45,
     backendUrl: undefined,
     starter: undefined,
+    sync: undefined,
     examples: [],
     dialogSlot: 'root',
   },
@@ -224,7 +228,11 @@ export const CellsPlugin = definePlugin<CellsPluginConfig, unknown, ReactorReact
       );
     configureWorkbookExamples(config.examples);
     if (config.backendUrl !== undefined) {
-      configureWorkbooksBackend({ url: config.backendUrl, starter: config.starter });
+      configureWorkbooksBackend({
+        url: config.backendUrl,
+        starter: config.starter,
+        ...(config.sync !== undefined ? { sync: config.sync } : {}),
+      });
       void loadWorkbooks();
     }
     return {

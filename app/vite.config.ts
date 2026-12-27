@@ -71,7 +71,12 @@ export default defineConfig({
     port: 3078,
     strictPort: true,
     host: '127.0.0.1',
-    proxy: { '/cells': 'http://127.0.0.1:8798', '/config': 'http://127.0.0.1:8798' },
+    proxy: {
+      '/cells': 'http://127.0.0.1:8798',
+      '/config': 'http://127.0.0.1:8798',
+      // The workbooks' rooms: their door, and their websocket.
+      '/api/cells': { target: 'http://127.0.0.1:8798', ws: true },
+    },
   },
   build: {
     outDir: 'dist',

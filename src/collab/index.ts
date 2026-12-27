@@ -5,7 +5,8 @@
  */
 
 /**
- * `@datalayer/cells/collab`: real-time collaboration over Loro.
+ * `@datalayer/cells/collab`: real-time collaboration over Loro, in the
+ * generic rooms of `@datalayer/loro-sync`.
  *
  * @module collab
  */
@@ -23,12 +24,13 @@ export { type BindingOptions, LoroBinding, type PresenceIds } from './binding.js
 export {
   bindRoom,
   bridgeDocs,
-  CELLS_WS_COLLAB_PLUGIN,
-  cellsWsCollabPlugin,
-  joinRoom,
+  type Collaboration,
+  isRoom,
+  joinSpreadsheetRoom,
+  PRESENCE_MS,
   publishPresence,
-  type Room,
-  type RoomOptions,
-  type RoomProvider,
-  type RoomUser,
-} from './transport.js';
+  type RoomBinding,
+  type SpreadsheetPresence,
+  type SpreadsheetRoom,
+  type SpreadsheetRoomOptions,
+} from './room.js';

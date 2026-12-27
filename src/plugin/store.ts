@@ -34,6 +34,7 @@ import type { OpenArtifactRequest, ReactorPlatform } from '@datalayer/reactor';
 import { useSyncExternalStore } from 'react';
 import { type CellsWorkbook, validateWorkbook } from '../core/format.js';
 import { type CellsModel, createCellsModel } from '../core/model.js';
+import type { SpreadsheetRoomOptions } from '../collab/room.js';
 
 /** A workbook in the catalog: what it is called, and what it holds until opened. */
 export interface WorkbookEntry {
@@ -65,6 +66,14 @@ interface Item {
   error?: string;
   /** The space a workbook opened from one came from (source `space`). */
   space?: SpaceOrigin;
+  /** Its room, for the id it was asked for: what the door answered, or what it refused. */
+  room?: {
+    readonly at: string;
+    options?: SpreadsheetRoomOptions;
+    error?: string;
+    /** What the view reads once the door answered: the same object at every read. */
+    read?: WorkbookRoom;
+  };
 }
 
 /** Where a workbook opened from a space came from, and how its edits go back. */
@@ -83,6 +92,121 @@ export interface WorkbooksBackend {
   readonly url: string;
   /** What *New workbook* starts from; an empty sheet without it. The create command's is empty unless it names an example. */
   readonly starter?: CellsWorkbook;
+  /** The workbooks' rooms: every stored workbook is then edited by all the pages that show it. */
+  readonly sync?: WorkbooksSync;
+}
+
+/** Where the workbooks' rooms are asked for, and who this page is in them. */
+export interface WorkbooksSync {
+  /**
+   * The doors: `GET <door>/spreadsheet/<room id>` answers a {@link RoomDoor}. An address
+   * (`https://…/sync`) or a path on the backend's origin (`/api/cells/v1/sync`).
+   */
+  readonly door: string;
+  /** Who this page is for the others: shown on their grids and in their collaborators. */
+  readonly user: SpreadsheetRoomOptions['user'];
+}
+
+/**
+ * What a room's door answers, locally (`datalayer cells server`) and in the cloud alike:
+ * the rooms' base address, the kind, the token to join with and what the token allows.
+ */
+export interface RoomDoor {
+  readonly endpoint: string;
+  readonly kind: string;
+  readonly token: string;
+  readonly access: 'update' | 'view';
+}
+
+/** A workbook's room, as its view reads it. */
+export type WorkbookRoom =
+  /** No rooms here, or not a stored workbook: edited in this page alone. */
+  | { readonly state: 'local' }
+  /** The door is being asked: the grid waits, so nothing is typed that the room would replace. */
+  | { readonly state: 'joining' }
+  | { readonly state: 'room'; readonly collaboration: SpreadsheetRoomOptions }
+  | { readonly state: 'refused'; readonly error: string };
+
+const LOCAL_ROOM: WorkbookRoom = { state: 'local' };
+const JOINING_ROOM: WorkbookRoom = { state: 'joining' };
+
+/** A workbook's id as its room's: one path segment (`budgets/q3` is `budgets~q3`). */
+export const workbookRoomId = (id: string): string => id.replace(/\//g, '~');
+
+/**
+ * The rooms' websocket base a door answered, as an address: the door says either an
+ * absolute `ws(s)://` address or a path on its own origin (`/api/spacer/v1/sync/ws`),
+ * which is resolved against the door's address, `http` becoming `ws` and `https` `wss`.
+ */
+export function roomEndpoint(endpoint: string, door: string): string {
+  const base = typeof location === 'undefined' ? undefined : location.href;
+  const url = new URL(endpoint, new URL(door, base));
+  if (url.protocol === 'http:') url.protocol = 'ws:';
+  else if (url.protocol === 'https:') url.protocol = 'wss:';
+  if (url.protocol !== 'ws:' && url.protocol !== 'wss:')
+    throw new Error(`The door's endpoint is not a websocket address: ${endpoint}`);
+  return url.href.replace(/\/+$/, '');
+}
+
+/**
+ * Ask a door for a spreadsheet's room: once when the spreadsheet opens and at a
+ * reconnection that needs a new token, never per edit. The `endpoint` of the answer
+ * is an address ({@link roomEndpoint}): the room is at `<endpoint>/spreadsheet/<id>`.
+ */
+export async function askRoomDoor(
+  door: string,
+  roomId: string,
+  init?: RequestInit,
+): Promise<RoomDoor> {
+  const response = await fetch(
+    `${door.replace(/\/+$/, '')}/spreadsheet/${encodeURIComponent(roomId)}`,
+    {
+      ...init,
+      headers: { Accept: 'application/json', ...init?.headers },
+    },
+  );
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { detail?: string };
+    throw new Error(body.detail ?? `${response.status} ${response.statusText}`);
+  }
+  const answer = (await response.json()) as Partial<RoomDoor>;
+  if (
+    typeof answer.endpoint !== 'string' ||
+    typeof answer.token !== 'string' ||
+    answer.kind !== 'spreadsheet' ||
+    (answer.access !== 'update' && answer.access !== 'view')
+  )
+    throw new Error('The door did not answer {endpoint, kind: "spreadsheet", token, access}.');
+  return { ...(answer as RoomDoor), endpoint: roomEndpoint(answer.endpoint, door) };
+}
+
+/**
+ * The `collaboration` of a spreadsheet whose room is behind a door: the door is asked
+ * now, and its answer joins the room. With `renew` (the default), the door is asked
+ * again at each reconnection, for a token that is still good (a token lasts an hour in
+ * the cloud); without, the first token is the only one, for a door whose token names
+ * one life of the room (`datalayer cells server`).
+ */
+export async function doorCollaboration(
+  door: string,
+  roomId: string,
+  user: SpreadsheetRoomOptions['user'],
+  options: { readonly init?: RequestInit; readonly renew?: boolean } = {},
+): Promise<SpreadsheetRoomOptions> {
+  const first = await askRoomDoor(door, roomId, options.init);
+  let unused: string | undefined = first.token;
+  const token = async () => {
+    const held = unused;
+    unused = undefined;
+    return held ?? (await askRoomDoor(door, roomId, options.init)).token;
+  };
+  return {
+    url: first.endpoint,
+    id: roomId,
+    token: options.renew === false ? first.token : token,
+    user,
+    readOnly: first.access === 'view',
+  };
 }
 
 /** A workbook a new one can start from: *New workbook* offers it beside the starter. */
@@ -640,6 +764,44 @@ export async function openSpaceWorkbook(request: OpenArtifactRequest): Promise<s
   return id;
 }
 
+async function openRoom(item: Item, to: WorkbooksBackend, sync: WorkbooksSync): Promise<void> {
+  const room = item.room!;
+  try {
+    // A creation or a rename first: the door knows the workbooks the backend holds.
+    await item.written;
+    if (item.stored !== room.at)
+      throw new Error(item.error ?? `The workbook '${room.at}' is not stored yet.`);
+    const id = workbookRoomId(room.at);
+    // One token for the page's life: the local token names a life of the room, and a
+    // page that held the earlier one must not carry its document into the next.
+    room.options = await doorCollaboration(new URL(sync.door, to.url).href, id, sync.user, {
+      renew: false,
+    });
+  } catch (failure) {
+    room.error = failure instanceof Error ? failure.message : String(failure);
+  }
+  if (item.room === room) changed();
+}
+
+/**
+ * The room of a workbook, asked for the first time it is read: a workbook the
+ * backend holds, when the backend has rooms, is edited in its room; any other
+ * in the page alone. The door is asked once for each id a workbook is opened under.
+ */
+export function workbookRoom(id: string): WorkbookRoom {
+  const item = items.get(id);
+  const to = backend;
+  if (item === undefined || to?.sync === undefined || item.source !== 'server') return LOCAL_ROOM;
+  if (item.room?.at !== id) {
+    item.room = { at: id };
+    void openRoom(item, to, to.sync);
+  }
+  const { options, error } = item.room;
+  if (error !== undefined) return { state: 'refused', error };
+  if (options === undefined) return JOINING_ROOM;
+  return (item.room.read ??= { state: 'room', collaboration: options });
+}
+
 /** The model of a workbook, made on the platform the first time it is asked for. */
 export function workbookModel(id: string, platform: ReactorPlatform): CellsModel {
   const item = items.get(id);
@@ -654,9 +816,17 @@ export function workbookModel(id: string, platform: ReactorPlatform): CellsModel
     item.model = model;
     // The listeners run as the grid changes: the state is told after, outside of a render.
     const spaceWrite = item.space?.write;
+    let joined = false;
     if (item.source === 'server' || spaceWrite !== undefined)
-      model.subscribe(() => {
+      model.subscribe((tx) => {
         if (items.get(item.id) !== item) return;
+        // In a room: what the others changed is theirs to save. The room's content, taken at
+        // the join, is saved once, so the file follows the room; a view-only page saves nothing.
+        if (tx.label === 'access' || model.readOnly) return;
+        if (tx.origin === 'remote') {
+          if (joined) return;
+          joined = true;
+        }
         clearTimeout(item.timer);
         item.timer = setTimeout(
           () => void (spaceWrite ? saveToSpace(item, spaceWrite) : save(item)),

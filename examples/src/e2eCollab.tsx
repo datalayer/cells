@@ -6,23 +6,21 @@
 
 /**
  * The two-page collaboration test page (C6-04): one user, one grid, joined to
- * one room of a rooms server (`scripts/collab-server.mjs`), named in the URL:
+ * one spreadsheet room of a rooms server (`scripts/collab-server.mjs`), named in the URL:
  * `e2e-collab.html?ws=ws://127.0.0.1:1236&room=r1&name=Ada&color=%230969da`.
  * Two pages open it as two users. Not linked from the examples' menu.
  *
  * For the collab budget (§4, `collab.remotePaintMs`), the page stamps every
- * websocket message as it arrives (before the provider reads it), and
+ * websocket message as it arrives (before the room reads it), and
  * `cellsCollab.paintAfter(test)` resolves with the time from the arrival of
  * the message that made `test` true to the end of the frame that painted it.
  */
 
 import { type CellsHandle, type CellsModel, createCellsModel, Spreadsheet } from '@datalayer/cells';
-import { bindRoom } from '@datalayer/cells/collab';
-import { LoroDoc } from 'loro-crdt';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-// Stamp each message before any other listener: the provider's own come later.
+// Stamp each message before any other listener: the room's own comes later.
 let lastArrival = 0;
 const NativeWebSocket = window.WebSocket;
 window.WebSocket = class extends NativeWebSocket {
@@ -35,7 +33,8 @@ window.WebSocket = class extends NativeWebSocket {
 } as typeof WebSocket;
 
 const query = new URLSearchParams(window.location.search);
-const user = { name: query.get('name') ?? 'Ada', color: query.get('color') ?? '#0969da' };
+const name = query.get('name') ?? 'Ada';
+const user = { id: `e2e-${name}`, name, color: query.get('color') ?? '#0969da' };
 const model = createCellsModel({ limits: { rows: 1000, cols: 26 } });
 let handle: CellsHandle | null = null;
 
@@ -67,13 +66,25 @@ function paintAfter(test: (m: CellsModel) => boolean, timeout = 5000): Promise<n
   });
 }
 
-const ready = bindRoom(model, {
+/** The room: the grid joins it (`collaboration`), seeds it or takes it, and publishes its presence. */
+const collaboration = {
   url: query.get('ws') ?? 'ws://127.0.0.1:1236',
-  room: query.get('room') ?? 'cells-e2e',
-  doc: new LoroDoc(),
-  peer: user.name,
+  id: query.get('room') ?? 'cells-e2e',
   user,
-}).then(() => true);
+};
+
+/** Resolves once the model holds what the room holds and may be typed in. */
+const ready = new Promise<boolean>((resolve) => {
+  const check = () => {
+    const state = model.collaboration;
+    if (state === null || !state.synced || state.readOnly) return false;
+    stop();
+    resolve(true);
+    return true;
+  };
+  const stop = model.subscribeCollaboration(check);
+  check();
+});
 
 (window as unknown as { cellsCollab: unknown }).cellsCollab = {
   model,
@@ -92,6 +103,7 @@ createRoot(document.getElementById('root')!).render(
           handle = h;
         }}
         model={model}
+        collaboration={collaboration}
         aria-label={`Sheet of ${user.name}`}
       />
     </div>

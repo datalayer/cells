@@ -71,10 +71,13 @@ export {
   createCellsModel,
   type ClipboardMark,
   type CodeState,
+  type CollaborationState,
   type EditListener,
   type EditState,
+  type HistoryDelegate,
   type Origin,
   type RemotePeer,
+  type RevealTarget,
   type SelectionListener,
   type Transaction,
 } from './model.js';

@@ -100,6 +100,16 @@ The chat's footer has a **model menu**: the models Datalayer AI inference
 routes (Claude on Bedrock, Qwen on Alibaba), opening on the agent's own. The
 model picked answers the next message, on your account's credits.
 
+A workbook open in several windows is edited in all of them at once: each
+shows the others' cells as they are typed and where the others are. The
+server serves each workbook's room itself (`/api/cells/v1/sync`), keeps it
+in `<cells dir>/.sync`, and the interface goes on saving the `.cells` file.
+There are no accounts: whoever reaches the server's port can open and edit
+every workbook, under the one name the server was started with (`--user`,
+`$DATALAYER_CELLS_USER`, else your user name). See
+[collaboration](collaboration.md#datalayer-cells-server) for what is shared
+and what is kept.
+
 `server`, `pdf` and `collage` need the interface built: `make build-app` in
 the checkout writes it to `app/dist`. Without it `server` serves the API alone
 (`/cells`, `/cells/<id>`, `/config`), and `pdf` and `collage` say so.

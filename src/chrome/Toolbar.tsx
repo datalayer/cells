@@ -41,6 +41,7 @@ import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
 import { styleSelection } from '../builtins/editing.js';
 import { CellsToolbarItems } from '../points/index.js';
 import { ChartTypePicker } from './ChartTypePicker.js';
+import { CollaborationStatus } from './CollaborationStatus.js';
 import {
   AlignCenterIcon,
   AlignLeftIcon,
@@ -175,6 +176,8 @@ export interface ToolbarProps {
   readonly colors?: boolean;
   /** The functions menu; on by default. */
   readonly functions?: boolean;
+  /** The collaborators and the room's state at the end of the toolbar, when the model is in a room; on by default. */
+  readonly collaboration?: boolean;
 }
 
 /** A swatch of a colour, or of none (a struck-through box). */
@@ -443,6 +446,7 @@ export function Toolbar(props: ToolbarProps) {
           <ChartTypePicker onError={props.onError} />
         </div>
       )}
+      {props.collaboration !== false && <CollaborationStatus />}
     </div>
   );
 }

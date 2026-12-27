@@ -36,7 +36,7 @@ light and dark.
 | `@datalayer/cells/core`   | the headless model: no React, no DOM                    |
 | `@datalayer/cells/csv`    | CSV and TSV in and out                                  |
 | `@datalayer/cells/xlsx`   | XLSX in and out, loaded lazily                          |
-| `@datalayer/cells/collab` | real-time collaboration over Loro                       |
+| `@datalayer/cells/collab` | real-time collaboration: rooms of `@datalayer/loro-sync` |
 | `@datalayer/cells/chrome` | toolbar, formula bar and sheet tabs                     |
 | `@datalayer/cells/charts` | charts drawn with Apache ECharts (an optional peer)     |
 | `@datalayer/cells/editor` | the whole editor as one component: grid, chrome, file menu, status bar, Save |
@@ -48,9 +48,9 @@ npm install @datalayer/cells @primer/react @primer/octicons-react @datalayer/pri
 
 `@primer/react`, `@primer/octicons-react` and `@datalayer/primer-addons` are
 required peers: the grid's context menu, the chrome and the named themes are
-Primer. `loro-crdt` (`./collab`), `@datalayer/loro-sync` (its transport),
-`echarts` and `echarts-for-react` (`./charts`) are optional peers, installed
-by the hosts that use those entries.
+Primer. `loro-crdt` and `@datalayer/loro-sync` (`./collab`, and a
+`<Spreadsheet>` given a `collaboration`), `echarts` and `echarts-for-react`
+(`./charts`) are optional peers, installed by the hosts that use those entries.
 
 ## The editor, as one component
 
@@ -68,8 +68,8 @@ import { SpreadsheetEditor, localStorageWorkbookStore } from '@datalayer/cells/e
 // Or your own persistence: Save (and Ctrl+S / Cmd+S) hands you the workbook.
 <SpreadsheetEditor defaultValue={workbook} onSave={(workbook) => api.put(workbook)} />
 
-// Or a model you built, to join a collaboration room with it.
-<SpreadsheetEditor model={model} status="Live with 2 others" />
+// Or in a room, edited by several people at once: who is there shows in the toolbar.
+<SpreadsheetEditor model={model} collaboration={{ url, id, token, user }} />
 ```
 
 | Prop | What it does |
@@ -117,6 +117,7 @@ the [plugin example](https://cells.datalayer.tech/#/plugin).
 - [Keyboard](docs/keyboard.md): moving, selecting, editing, and the commands' keybindings.
 - [Functions](docs/functions.md): the built-in formula functions.
 - [Plugins](docs/plugins.md): extending Cells through its Reactor contribution points.
+- [Collaboration](docs/collaboration.md): one `collaboration` prop, rooms of `@datalayer/loro-sync`, presence on the grid and in the toolbar, and what `datalayer cells server` shares.
 - [Code cells](docs/code-cells.md): Python in a cell, run on a Jupyter kernel, its result in the grid and its outputs beside it; the security notes.
 - [File format](docs/format.md): `CellsWorkbook` JSON, its validation, and its version.
 - [The command](docs/cli.md): `datalayer cells` serves, prints, collages, reads and writes workbooks, and keeps them in a store.

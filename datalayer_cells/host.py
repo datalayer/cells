@@ -2,7 +2,7 @@
 #
 # MIT License
 
-"""``datalayer cells server``: the workbooks API and the Cells interface, one origin.
+"""``datalayer cells server``: the workbooks API, their rooms and the Cells interface, one origin.
 
 The interface is the Vite app in ``app/``, built by ``make build-app`` into
 ``app/dist`` (or carried by a wheel under ``share/datalayer/reactor/apps/cells``).
@@ -23,6 +23,7 @@ from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 from .api import build_cells_router
 from .mcp import include_mcp_server
 from .storage import WorkbookStore
+from .sync import include_sync_routes
 
 #: This application's UI directory, under ``share/datalayer/reactor/apps``.
 APP_NAME = "cells"
@@ -45,6 +46,7 @@ def create_app(
     ai_inference_url: str | None = None,
     sandbox: LocalCodeSandbox | None = None,
     files_root: str | os.PathLike[str] | None = None,
+    user: str | None = None,
 ) -> FastAPI:
     """The API under ``/cells``, ``/config`` for the interface, the UI at ``/``.
 
@@ -58,6 +60,11 @@ def create_app(
     ``files_root`` is the folder the agent's MCP server works in
     (:mod:`datalayer_cells.mcp`, at ``/mcp``): ``server`` gives the folder it
     runs in, as it gives the code sandbox. Without it, no MCP server.
+
+    The workbooks' rooms (:mod:`datalayer_cells.sync`) are served under
+    ``/api/cells/v1/sync``: several pages edit one workbook at once. ``user``
+    is the name they show for each other (``$DATALAYER_CELLS_USER``, else the
+    operating system's user).
     """
     platform = PluginPlatform(extension_group="datalayer.cells.extensions")
     app = create_reactor_host(platform, title="Datalayer Cells", discover=False)
@@ -70,6 +77,8 @@ def create_app(
         "sandbox": sandbox.describe() if sandbox is not None else None,
         # The agent's MCP server, at `/mcp`: the file tools of `files_root`.
         "mcp_server": include_mcp_server(app, Path(files_root)) if files_root is not None else None,
+        # The workbooks' rooms: their door, and who this server's pages are for each other.
+        "sync": include_sync_routes(app, store, user=user),
     }
 
     @app.get("/config", tags=["cells"])

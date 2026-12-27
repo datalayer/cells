@@ -8,9 +8,8 @@
 a formula, a second sheet, a row inserted and a column deleted): what Python
 reads at each position must be what the page shows there, which
 ``src/collab/__tests__/liveFixture.test.ts`` pins. The comm transport is
-tested with a fake comm; the room transport against the rooms server of
-``scripts/collab-server.mjs`` when ``node``, ``tsx`` and the package's
-``node_modules`` are at hand (the Python CI job has none: that test skips there).
+tested with a fake comm; the room peer against loro-sync's room server
+(``loro_sync.rooms.RoomServer``), on a thread here.
 """
 
 from __future__ import annotations
@@ -18,19 +17,17 @@ from __future__ import annotations
 import base64
 import json
 import os
-import shutil
-import subprocess
-import sys
 import threading
 from pathlib import Path
 
 import pytest
 
 loro = pytest.importorskip("loro")
+pytest.importorskip("loro_sync")
 
 from datalayer_cells import cells as proxy  # noqa: E402
 from datalayer_cells.live import AxisOrder, JsonStore, LiveWorkbook, LoroStore, SpillError, implicit_id  # noqa: E402
-from datalayer_cells.transport import CommTransport, FakeComm, RoomClient  # noqa: E402
+from datalayer_cells.transport import CommTransport, FakeComm, RoomNotSeeded, RoomPeer  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests" / "collab" / "live.loro"
@@ -270,67 +267,103 @@ class TestCommTransport:
         assert cells["C3"] == 42
 
 
-def _rooms_server():
-    # loro-sync's server entry imports its siblings without extensions: tsx resolves them, plain node does not.
-    candidates = [ROOT / "node_modules" / ".bin" / "tsx"] + [parent / "node_modules" / ".bin" / "tsx" for parent in ROOT.parents[:4]]
-    tsx = next((p for p in candidates if p.exists()), None)
-    script = ROOT / "scripts" / "collab-server.mjs"
-    if tsx is None or shutil.which("node") is None:
-        pytest.skip("the rooms server needs node, tsx and the package's node_modules")
-    process = subprocess.Popen(
-        [str(tsx), str(script)],
-        cwd=ROOT,
-        env={**os.environ, "PORT": "0"},
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    url = None
-    for line in process.stdout:  # type: ignore[union-attr]
-        if "Datalayer Cells rooms:" in line:
-            url = line.split("rooms:")[1].strip().replace("/<room>", "")
+class _Rooms:
+    """loro-sync's room server on a thread of its own, on a free port."""
+
+    def __init__(self, admit=None):
+        import asyncio
+
+        from loro_sync.rooms import MemoryStore, RoomServer, serve_websockets
+
+        self.server = RoomServer(MemoryStore(), admit=admit)
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+        self.thread.start()
+        self.listener = asyncio.run_coroutine_threadsafe(
+            serve_websockets(self.server, "127.0.0.1", 0), self.loop
+        ).result(10)
+        self.url = f"ws://127.0.0.1:{self.listener.sockets[0].getsockname()[1]}"
+
+    def close(self) -> None:
+        import asyncio
+
+        async def stop() -> None:
+            self.listener.close()
+            await self.listener.wait_closed()
+            await self.server.shutdown()
+
+        asyncio.run_coroutine_threadsafe(stop(), self.loop).result(10)
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self.thread.join(5)
+
+
+def _until(read, want, tries: int = 50):
+    pause = threading.Event()
+    for _ in range(tries):
+        if read() == want:
             break
-    if url is None:
-        process.kill()
-        pytest.skip("the rooms server did not start")
-    threading.Thread(target=lambda: [None for _ in process.stdout], daemon=True).start()  # type: ignore[union-attr]
-    return process, url
+        pause.wait(0.1)
+    assert read() == want
 
 
-class TestRoomTransport:
-    def test_two_peers_in_a_room_see_each_others_writes(self):
-        process, url = _rooms_server()
+class TestRoomPeer:
+    def test_two_peers_in_a_room_see_each_others_writes_and_selections(self):
+        rooms = _Rooms()
         try:
             room = f"live-{os.getpid()}"
-            a = RoomClient(url, room, store=LoroStore(fixture_doc(31)))
-            a.wait(10)
+            ada = {"id": "u-ada", "name": "Ada", "color": "#0969da"}
+            a = RoomPeer(rooms.url, room, user=ada, store=LoroStore(fixture_doc(31)))
             wa = LiveWorkbook(a.store, origin="Sheet1!C3")
-            b = RoomClient(url, room)
-            b.wait(10)
+            # The peer that brought a workbook said what the room is.
+            assert a.client.seeded
+            b = RoomPeer(rooms.url, room)
             wb = LiveWorkbook(b.store, origin="Sheet1!D3")
-            # The late peer adopted the room, which the first peer seeded with the fixture.
-            deadline = threading.Event()
-            for _ in range(50):
-                if wb.values("A1:B1") == [["Month", "Units"]]:
-                    break
-                deadline.wait(0.1)
-            assert wb.values("A1:B1") == [["Month", "Units"]]
+            # The late peer took the room, which the first peer seeded with the fixture.
+            _until(lambda: wb.values("A1:B1"), [["Month", "Units"]])
             wa["C3"] = 42
-            for _ in range(50):
-                if wb["C3"] == 42:
-                    break
-                deadline.wait(0.1)
-            assert wb["C3"] == 42
+            _until(lambda: wb["C3"], 42)
             wb["C4"] = "back"
-            for _ in range(50):
-                if wa["C4"] == "back":
-                    break
-                deadline.wait(0.1)
-            assert wa["C4"] == "back"
+            _until(lambda: wa["C4"], "back")
+            # Presence: where Ada is, in id form, with who she is.
+            a.select("B2:C3")
+            _until(lambda: [p["user"]["name"] for p in b.peers().values()], ["Ada"])
+            (state,) = b.peers().values()
+            assert state["kind"] == "spreadsheet"
+            assert state["selection"]["sheet"] == a.store.sheet_ids()[0]
+            assert len(state["selection"]["zones"][0]) == 4
+            assert state["selection"]["active"] == state["selection"]["zones"][0][:2]
+            a.close()
+            _until(lambda: len(b.peers()), 0)
+            b.close()
+        finally:
+            rooms.close()
+
+    def test_an_empty_room_is_refused_rather_than_seeded_from_python(self):
+        rooms = _Rooms()
+        try:
+            with pytest.raises(RoomNotSeeded, match="holds no workbook yet"):
+                RoomPeer(rooms.url, f"empty-{os.getpid()}")
+        finally:
+            rooms.close()
+
+    def test_a_view_only_room_refuses_writes_here(self):
+        async def admit(request):
+            return "view" if request.token == "reader" else "update"
+
+        rooms = _Rooms(admit)
+        try:
+            room = f"view-{os.getpid()}"
+            a = RoomPeer(rooms.url, room, "writer", store=LoroStore(fixture_doc(33)))
+            b = RoomPeer(rooms.url, room, "reader")
+            assert b.read_only and not a.read_only
+            wb = LiveWorkbook(b.store)
+            _until(lambda: wb.values("A1:B1"), [["Month", "Units"]])
+            with pytest.raises(PermissionError, match="only lets this peer view"):
+                wb["C3"] = 1
             a.close()
             b.close()
         finally:
-            process.kill()
+            rooms.close()
 
 
 def test_the_proxy_binds_by_hand_and_says_so_otherwise():

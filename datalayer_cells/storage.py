@@ -26,7 +26,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from .format import validate_workbook
 
@@ -124,6 +124,10 @@ class WorkbookStore:
         chosen = directory or os.environ.get("DATALAYER_CELLS_DIR")
         self.directory = Path(chosen).expanduser() if chosen else DEFAULT_CELLS_DIR.expanduser()
         self.opened: dict[str, Path] = {}
+        #: Told ``(id, path, created)`` after a workbook is written: its room (``datalayer_cells.sync``) listens.
+        self.on_written: list[Callable[[str, Path, bool], None]] = []
+        #: Told ``(id)`` after a workbook is deleted.
+        self.on_removed: list[Callable[[str], None]] = []
         for identifier, path in (opened or {}).items():
             split_id(identifier)
             self.opened[identifier] = Path(path).resolve()
@@ -172,12 +176,15 @@ class WorkbookStore:
         identifier = workbook_id(collection, slug)
         path = self._path(identifier)
         validate_workbook(workbook)
+        created = not path.is_file()
         path.parent.mkdir(parents=True, exist_ok=True)
         # Written beside and renamed over: a reader never sees half a workbook,
         # and a crash mid-write leaves the old one intact.
         temporary = path.with_name(path.name + ".tmp")
         temporary.write_text(json.dumps(workbook, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         temporary.replace(path)
+        for listener in self.on_written:
+            listener(identifier, path, created)
         return WorkbookRecord(identifier, collection, slug, workbook, path)
 
     def delete(self, identifier: str) -> None:
@@ -188,3 +195,5 @@ class WorkbookStore:
             # A file opened from elsewhere is the person's, not the store's.
             raise InvalidWorkbookId(f"{identifier} is {path}, opened from outside the store; it is not deleted")
         path.unlink()
+        for listener in self.on_removed:
+            listener(identifier.strip("/"))

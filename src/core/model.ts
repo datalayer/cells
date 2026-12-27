@@ -142,9 +142,15 @@ export type SelectionListener = (selection: SelectionState) => void;
 
 /** A remote peer's presence (§3.9): who, where, and what it is doing; view state the overlay draws. */
 export interface RemotePeer {
-  /** The peer's client id in the room. */
+  /** The peer's id in the room: one per tab or device. */
   readonly id: string;
-  readonly user: { readonly name: string; readonly color: string };
+  /** Who the peer is: `id` is the same for every tab and device of one person. */
+  readonly user: {
+    readonly id: string;
+    readonly name: string;
+    readonly color: string;
+    readonly avatarUrl?: string;
+  };
   readonly sheet: string;
   readonly zones: readonly Zone[];
   readonly active: Position;
@@ -152,13 +158,45 @@ export interface RemotePeer {
   readonly editing?: Position;
   /** The chart the peer selected, if any. */
   readonly chart?: string;
+  /** Whether the peer's grid has the focus; `false` dims it in the collaborators' list. */
+  readonly focused: boolean;
+  /** Another tab or device of the local user: drawn on the grid, left out of the collaborators' list. */
+  readonly self: boolean;
+}
+
+/** How the model stands with its room (§3.9); `null` on a model that is in none. */
+export interface CollaborationState {
+  readonly status: 'connecting' | 'connected' | 'disconnected' | 'closed';
+  /** The model holds what the room holds. */
+  readonly synced: boolean;
+  /** The room only lets this peer view: the model is read-only for as long. */
+  readonly readOnly: boolean;
+  /** What the room last refused, in a sentence. */
+  readonly error?: string;
+}
+
+/** Undo and redo as a collaboration binding does them (`model.setHistory`). */
+export interface HistoryDelegate {
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  undo(): boolean;
+  redo(): boolean;
+}
+
+/** A cell to show: its sheet, row and column. */
+export interface RevealTarget {
+  readonly sheet: string;
+  readonly row: number;
+  readonly col: number;
 }
 
 /** The headless spreadsheet (§3.1): commands in through `dispatch`, patches applied, history kept, listeners told; no React, no DOM. */
 export class CellsModel {
   readonly reactor: ReactorPlatform;
   readonly workbook: Workbook;
-  readonly readOnly: boolean;
+  #readOnly: boolean;
+  /** Read-only because a room says so (a `view` access), over what the options said. */
+  #viewOnly = false;
   /** Whether code cells may be made, changed and run here (`codeCells: false` shows them read-only). */
   readonly codeCells: boolean;
   readonly #commands: PointTable<CommandHandler<any>>;
@@ -186,6 +224,10 @@ export class CellsModel {
   #selectedChart: string | null = null;
   /** The other peers of the room, as the collaboration provider reports them (§3.9). */
   #remotePresence: readonly RemotePeer[] = [];
+  #collaboration: CollaborationState | null = null;
+  #historyDelegate: HistoryDelegate | null = null;
+  readonly #collaborationListeners = new Set<(state: CollaborationState | null) => void>();
+  readonly #revealListeners = new Set<(cell: RevealTarget) => void>();
   #revision = 0;
   #selection: SelectionState;
   /** Charts settled while patches were being applied: announced with the change that applied them. */
@@ -209,7 +251,7 @@ export class CellsModel {
       );
     }
     this.reactor = options.reactor ?? buildCellsReactor(options.plugins ?? []);
-    this.readOnly = options.readOnly ?? false;
+    this.#readOnly = options.readOnly ?? false;
     this.codeCells = options.codeCells ?? true;
     this.workbook = new Workbook({ ...DEFAULT_LIMITS, ...options.limits });
     this.#history = new LocalHistory({ ...DEFAULT_HISTORY_LIMITS, ...options.history });
@@ -361,6 +403,11 @@ export class CellsModel {
     });
   }
 
+  /** Whether every command is refused: as the options said, or because the room only lets this peer view. */
+  get readOnly(): boolean {
+    return this.#readOnly || this.#viewOnly;
+  }
+
   // ---------------------------------------------------------------- writing
 
   /** Run a command: refused with reasons, or applied as one undo step (or into the open transaction). */
@@ -420,8 +467,21 @@ export class CellsModel {
     return result;
   }
 
+  /**
+   * Hand undo and redo to a collaboration binding: in a room, a peer undoes its own changes
+   * only, whatever arrived from the others meanwhile, which the shared document's history
+   * knows and the model's does not (a remote change replaces the workbook and clears it).
+   * `null` gives them back to the model.
+   */
+  setHistory(history: HistoryDelegate | null): void {
+    this.#historyDelegate = history;
+    this.#revision += 1;
+  }
+
   undo(): boolean {
     if (this.#open) throw new Error('Cannot undo inside a transaction.');
+    if (this.readOnly) return false;
+    if (this.#historyDelegate !== null) return this.#historyDelegate.undo();
     const step = this.#history.popUndo();
     if (step === undefined) return false;
     const inverses = this.#inverses(step.patches);
@@ -433,6 +493,8 @@ export class CellsModel {
 
   redo(): boolean {
     if (this.#open) throw new Error('Cannot redo inside a transaction.');
+    if (this.readOnly) return false;
+    if (this.#historyDelegate !== null) return this.#historyDelegate.redo();
     const step = this.#history.popRedo();
     if (step === undefined) return false;
     this.#applyAll(step.patches);
@@ -442,11 +504,13 @@ export class CellsModel {
   }
 
   get canUndo(): boolean {
-    return this.#history.canUndo;
+    if (this.readOnly) return false;
+    return this.#historyDelegate !== null ? this.#historyDelegate.canUndo : this.#history.canUndo;
   }
 
   get canRedo(): boolean {
-    return this.#history.canRedo;
+    if (this.readOnly) return false;
+    return this.#historyDelegate !== null ? this.#historyDelegate.canRedo : this.#history.canRedo;
   }
 
   /** The labels of the steps undo and redo would take. */
@@ -586,6 +650,53 @@ export class CellsModel {
     this.#remotePresence = peers;
     this.#revision += 1;
     for (const l of [...this.#presenceListeners]) l(peers);
+  }
+
+  /** How the model stands with its room, or `null` in none: view state the chrome shows. */
+  get collaboration(): CollaborationState | null {
+    return this.#collaboration;
+  }
+
+  /**
+   * What the collaboration binding reports of its room. A room that only lets
+   * this peer view makes the model read-only for as long: every command is
+   * refused, and an edit under way is dropped.
+   */
+  setCollaboration(state: CollaborationState | null): void {
+    const viewOnly = state?.readOnly === true;
+    const was = this.readOnly;
+    this.#collaboration = state;
+    this.#viewOnly = viewOnly;
+    this.#revision += 1;
+    if (this.readOnly && this.#edit !== null) this.#setEdit(null);
+    for (const l of [...this.#collaborationListeners]) l(state);
+    // The grid and the chrome read `readOnly` on a change: tell them when it flipped.
+    if (was !== this.readOnly)
+      this.#emit({ label: 'access', commands: [], patches: [], origin: 'plugins' });
+  }
+
+  /** Called when the room's state changes; returns the unsubscriber. */
+  subscribeCollaboration(listener: (state: CollaborationState | null) => void): () => void {
+    this.#collaborationListeners.add(listener);
+    return () => this.#collaborationListeners.delete(listener);
+  }
+
+  /** Select a cell and ask the grids showing this model to scroll to it (a collaborator's cell, a search hit). */
+  reveal(cell: RevealTarget): void {
+    const at = { row: cell.row, col: cell.col };
+    this.select({
+      sheet: cell.sheet,
+      zones: [{ top: at.row, left: at.col, bottom: at.row, right: at.col }],
+      anchor: at,
+      active: at,
+    });
+    for (const l of [...this.#revealListeners]) l(cell);
+  }
+
+  /** Called with each cell to show; a grid scrolls to it. Returns the unsubscriber. */
+  subscribeReveal(listener: (cell: RevealTarget) => void): () => void {
+    this.#revealListeners.add(listener);
+    return () => this.#revealListeners.delete(listener);
   }
 
   /** Called when the remote peers' presence changes; returns the unsubscriber. */

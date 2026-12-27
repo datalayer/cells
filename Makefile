@@ -43,7 +43,7 @@ start: examples ## start the examples (the same as make examples)
 examples: ## start the examples on http://127.0.0.1:3077 (installs nothing; Ctrl+C stops)
 	npm run examples
 
-jupyter-server: ## a local Jupyter server for the Code cells example's "Jupyter (local)" kernel (needs `pip install -e ".[live]"` here)
+jupyter-server: ## a local Jupyter server for the Code cells example's "Jupyter (local)" kernel (needs `pip install -e "."` here)
 	jupyter server --config=dev/jupyter_server_config.py
 
 .PHONY: build-lib build build-app dev-app

@@ -44,8 +44,9 @@ import { type FormEvent, type JSX, useEffect, useRef, useState } from 'react';
 import type { CellsModel } from '../core/model.js';
 import { FormulaBar } from '../chrome/FormulaBar.js';
 import { SheetTabs } from '../chrome/SheetTabs.js';
+import { CollaborationStatus } from '../chrome/CollaborationStatus.js';
 import { Toolbar } from '../chrome/Toolbar.js';
-import { CellsProvider } from '../react/hooks.js';
+import { CellsProvider, useCells, useCollaboration } from '../react/hooks.js';
 import { Spreadsheet } from '../react/Spreadsheet.js';
 import {
   type WorkbookAction,
@@ -69,6 +70,7 @@ import {
   useWorkbooksState,
   type WorkbookEntry,
   workbookModel,
+  workbookRoom,
 } from './store.js';
 /** Workbooks other plugins contribute, in the catalog while their plugin is on. */
 function useContributedWorkbooks(): void {
@@ -388,6 +390,28 @@ export function WorkbookBar({ id, model }: { id: string; model: CellsModel }): J
   );
 }
 
+/**
+ * What sits over the grid: the toolbar and the formula bar, or, read-only (an example, a room
+ * that only lets this page view), who else is there and why nothing can be typed.
+ */
+function WorkbookChrome(): JSX.Element {
+  const model = useCells();
+  // Read again when the room's state changes: a room may turn the workbook read-only, or back.
+  useCollaboration();
+  if (model.readOnly)
+    return (
+      <Box sx={{ display: 'flex', p: 1 }}>
+        <CollaborationStatus />
+      </Box>
+    );
+  return (
+    <>
+      <Toolbar />
+      <FormulaBar />
+    </>
+  );
+}
+
 /** The open workbook in a shell's main slot, with its toolbar, formula bar and sheet tabs. */
 export function WorkbookView(): JSX.Element {
   const platform = useReactorPlatform();
@@ -409,6 +433,7 @@ export function WorkbookView(): JSX.Element {
       </div>
     );
   const model = workbookModel(entry.id, platform);
+  const room = workbookRoom(entry.id);
   return (
     <div
       data-cells-workbook-view=""
@@ -417,10 +442,24 @@ export function WorkbookView(): JSX.Element {
       <WorkbookBar key={entry.id} id={entry.id} model={model} />
       <CellsProvider model={model}>
         {/* Read-only: nothing to format or type, only the grid to read and its sheets to show. */}
-        {!model.readOnly && <Toolbar />}
-        {!model.readOnly && <FormulaBar />}
+        <WorkbookChrome />
         <div style={{ flex: 1, minHeight: 240, position: 'relative' }}>
-          <Spreadsheet key={entry.id} model={model} aria-label={entry.title} />
+          {room.state === 'refused' ? (
+            <Flash variant="danger" role="alert" data-cells-room-refused="">
+              This workbook&apos;s room could not be joined: {room.error}
+            </Flash>
+          ) : room.state === 'joining' ? (
+            <p role="status" data-cells-room-joining="">
+              Opening the workbook&apos;s room…
+            </p>
+          ) : (
+            <Spreadsheet
+              key={entry.id}
+              model={model}
+              aria-label={entry.title}
+              {...(room.state === 'room' ? { collaboration: room.collaboration } : {})}
+            />
+          )}
         </div>
         <SheetTabs />
       </CellsProvider>

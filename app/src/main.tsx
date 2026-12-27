@@ -19,6 +19,7 @@ import * as ReactorReact from '@datalayer/reactor/react';
 import React, { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './app.css';
+import type { WorkbooksSync } from '@datalayer/cells/plugin';
 import App, { type CellsHostConfig } from './App';
 import { PrintPage } from './PrintPage';
 import {
@@ -44,9 +45,55 @@ function applyDefaultTheme(): void {
   window.localStorage.setItem(DEFAULT_THEME_APPLIED, 'metal-dark');
 }
 
+/**
+ * The rooms as `/config` describes them: `{door, kind, user: {id, name, color}}`. The user is the
+ * one the server was started as; `?as=Name` in the address claims another name for this window
+ * (two people on one server, or one person trying it in two windows). Nothing checks a name here.
+ */
+function readSync(described: unknown): WorkbooksSync {
+  const sync = described as {
+    door?: unknown;
+    user?: { id?: unknown; name?: unknown; color?: unknown };
+  };
+  const user = sync.user;
+  if (
+    typeof sync.door !== 'string' ||
+    typeof user?.id !== 'string' ||
+    typeof user.name !== 'string' ||
+    typeof user.color !== 'string'
+  )
+    throw new Error('The server described its rooms in a way this page cannot read.');
+  const claimed = new URLSearchParams(window.location.search).get('as')?.trim();
+  if (!claimed)
+    return { door: sync.door, user: { id: user.id, name: user.name, color: user.color } };
+  const slug = claimed.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  let hash = 0;
+  for (const ch of claimed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return {
+    door: sync.door,
+    user: {
+      id: `local:${slug}`,
+      name: claimed,
+      color: CLAIMED_COLORS[hash % CLAIMED_COLORS.length],
+    },
+  };
+}
+
+/** The colours a claimed name gets one of: the server's own palette. */
+const CLAIMED_COLORS = [
+  '#0969da',
+  '#1a7f37',
+  '#9a6700',
+  '#bc4c00',
+  '#cf222e',
+  '#bf3989',
+  '#8250df',
+  '#1b7c83',
+];
+
 /** Where the inference service is, as the server was started: asked first, because the reactor is built once. */
 async function hostConfig(): Promise<CellsHostConfig> {
-  let body: { ai_inference_url?: unknown; sandbox?: unknown; mcp_server?: unknown };
+  let body: { ai_inference_url?: unknown; sandbox?: unknown; mcp_server?: unknown; sync?: unknown };
   try {
     const response = await fetch('/config', {
       headers: { Accept: 'application/json' },
@@ -65,6 +112,8 @@ async function hostConfig(): Promise<CellsHostConfig> {
     // The agent's MCP server, which `cells server` serves at /mcp: the file
     // tools of its folder. A description this page cannot read fails here.
     mcpServer: readPageAgentMcpServer(body.mcp_server),
+    // The workbooks' rooms: a description this page cannot read fails here, said.
+    ...(body.sync !== undefined && body.sync !== null ? { sync: readSync(body.sync) } : {}),
   };
 }
 

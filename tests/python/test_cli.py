@@ -175,7 +175,7 @@ def test_server_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypa
     no_kernel(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("reactor.host.run_reactor_host", run)
-    result = runner.invoke(app, ["server", str(path), "--no-ui", "--no-open", "--cells-dir", str(tmp_path / "store")])
+    result = runner.invoke(app, ["server", str(path), "--no-ui", "--no-open", "--user", "Ada", "--cells-dir", str(tmp_path / "store")])
     assert result.exit_code == 0, result.output
     assert "http://127.0.0.1:8798/cells/opened/budget" in result.output
     # Off a terminal, the waiting line is printed once, before the address.
@@ -200,6 +200,8 @@ def test_server_opens_a_file_in_place_and_saves_into_it(tmp_path: Path, monkeypa
             "toolsets": ["files"],
             "tools": ["list_files", "read_file", "write_file"],
         },
+        # The workbooks' rooms, and who the pages are for each other.
+        "sync": {"door": "/api/cells/v1/sync", "kind": "spreadsheet", "user": {"id": "local:ada", "name": "Ada", "color": ANY}},
     }
     assert "The agent's MCP server: http://127.0.0.1:8798/mcp" in result.output
     assert captured["options"]["port"] == 8798

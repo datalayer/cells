@@ -270,6 +270,12 @@ export const MODEL_MEMBERS: Readonly<Record<string, Surface>> = {
   remotePresence: hook('usePresence'),
   setRemotePresence: hook('usePresence'),
   subscribePresence: hook('usePresence'),
+  collaboration: hook('useCollaboration'),
+  setCollaboration: hook('useCollaboration'),
+  subscribeCollaboration: hook('useCollaboration'),
+  reveal: hook('useCollaboration'),
+  subscribeReveal: hook('useCollaboration'),
+  setHistory: hook('useHistory'),
   selectChart: hook('useCharts'),
 };
 

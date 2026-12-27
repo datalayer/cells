@@ -24,6 +24,7 @@ import {
   startWorkbook,
   workbookModel,
 } from '../index.js';
+import { askRoomDoor, doorCollaboration, roomEndpoint } from '../store.js';
 
 const URL = 'http://cells.test';
 const STARTER = fromRows([['Month', 'Revenue']]);
@@ -300,5 +301,66 @@ describe('the workbook tools', () => {
     const list = bundle?.commands.find((c) => c.name === 'cells_list_workbooks');
     expect(await shell.executeCommand(list!.command)).toMatchObject({ open: 'budget' });
     expect(getWorkbooksState().open).toBe('budget');
+  });
+});
+
+describe('a room’s door', () => {
+  const ADA = { id: 'u-ada', name: 'Ada', color: '#8250df' };
+
+  it('answers the rooms’ base as an address or as a path on its own origin', () => {
+    const door = 'https://example.org/api/spacer/v1/sync';
+    expect(roomEndpoint('/api/spacer/v1/sync/ws', door)).toBe(
+      'wss://example.org/api/spacer/v1/sync/ws',
+    );
+    expect(roomEndpoint('/sync/ws', 'http://127.0.0.1:8798/sync')).toBe(
+      'ws://127.0.0.1:8798/sync/ws',
+    );
+    expect(roomEndpoint('wss://rooms.example.org/sync/ws/', door)).toBe(
+      'wss://rooms.example.org/sync/ws',
+    );
+    expect(() => roomEndpoint('ftp://example.org/ws', door)).toThrow(/not a websocket address/);
+  });
+
+  it('is asked once to open a spreadsheet, then once per reconnection, for a token that is still good', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url);
+      return new Response(
+        JSON.stringify({
+          endpoint: '/api/spacer/v1/sync/ws',
+          kind: 'spreadsheet',
+          token: `t${asked.length}`,
+          access: 'view',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+    const door = 'https://example.org/api/spacer/v1/sync';
+    expect((await askRoomDoor(door, 'a/b')).endpoint).toBe(
+      'wss://example.org/api/spacer/v1/sync/ws',
+    );
+    expect(asked).toEqual(['https://example.org/api/spacer/v1/sync/spreadsheet/a%2Fb']);
+    asked.length = 0;
+
+    const room = await doorCollaboration(door, 'abc', ADA);
+    expect(room).toMatchObject({
+      url: 'wss://example.org/api/spacer/v1/sync/ws',
+      id: 'abc',
+      user: ADA,
+      readOnly: true,
+    });
+    const token = room.token as () => Promise<string>;
+    // The first connection joins with the token the door just gave; each later one asks again.
+    expect(await token()).toBe('t1');
+    expect(asked.length).toBe(1);
+    expect(await token()).toBe('t2');
+    expect(await token()).toBe('t3');
+    expect(asked.length).toBe(3);
+
+    // A door whose token names one life of the room is asked once.
+    asked.length = 0;
+    const local = await doorCollaboration(door, 'abc', ADA, { renew: false });
+    expect(local.token).toBe('t1');
+    expect(asked.length).toBe(1);
   });
 });
