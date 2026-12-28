@@ -9,6 +9,14 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.15
+
+### Changed
+
+- **A code cell shows an SVG output as its thumbnail in the grid**, as it does a PNG (`firstPicture`, and `thumbnailOf` takes either). The SVG is drawn as an image, so nothing in it runs.
+- **The preview text of a code cell skips the bare name of a displayed object** (`<IPython.core.display.HTML object>`): it said nothing of the output.
+- The Code cells example runs its cells once the runtime is connected.
+
 ## 1.0.14
 
 ### Changed
