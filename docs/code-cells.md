@@ -64,7 +64,9 @@ first run of a session is always a person's gesture.
 
 Runs go to the first `datalayer.cells.kernel` contribution (a
 `KernelProvider`: `{ id, label, connect() }`). `@datalayer/cells/jupyter`
-offers `liteKernel()` (JupyterLite's Pyodide, in the page, no server) and
+offers `liteKernel()` (JupyterLite's Pyodide, in the page, no server;
+`liteKernel({ packages: ['numpy'] })` loads packages of the Pyodide
+distribution while it boots, so a cell imports them at once) and
 `serviceManagerKernel(manager)` (a Jupyter server or a Datalayer runtime),
 and `CellsJupyterPlugin(provider)` contributes one with jupyter-react's
 `Output` and `Cell` as the code renderer, each under jupyter-react's theme

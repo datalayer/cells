@@ -13,6 +13,10 @@ one version (see `RELEASE.md`).
 
 ### Changed
 
+- **The browser kernel loads the packages it is asked for at boot**:
+  `liteKernel({ packages: ['numpy'] })` (jupyter-react 2.0.34). The Code
+  cells example runs on the browser's Pyodide by default, with numpy alone;
+  its hosted Jupyter kernel is gone.
 - **Collaboration is a room of `@datalayer/loro-sync`.** `<Spreadsheet>` and
   `<SpreadsheetEditor>` take one `collaboration` prop: a `Room`
   (`joinRoom({kind: 'spreadsheet', …})`), the options to join one

@@ -156,6 +156,11 @@ export interface JupyterKernelOptions {
   readonly kernelName?: string;
   /** The page's workbook, bound to the kernel over the `datalayer.cells` comm on the first run. */
   readonly binding?: CellsBinding;
+  /**
+   * The browser kernel only: the packages of the Pyodide distribution (`numpy`…) loaded while it
+   * boots, so a cell imports them at once. The first browser kernel of the page decides them.
+   */
+  readonly packages?: readonly string[];
 }
 
 /** Publish a service manager to jupyter-react's store, so its components (an `Output` with no kernel) adopt it instead of building one. */
@@ -193,9 +198,11 @@ export function serviceManagerKernel(
 
 let lite: Promise<ServiceManager.IManager> | undefined;
 
-/** The browser's JupyterLite service manager, made once (Pyodide is megabytes: it loads on the first run). */
-export function liteServiceManager(): Promise<ServiceManager.IManager> {
-  lite ??= createLiteServiceManager(true).catch((error: unknown) => {
+/** The browser's JupyterLite service manager, made once (Pyodide is megabytes: it loads on the first run), with the packages its kernel loads at boot. */
+export function liteServiceManager(
+  packages: readonly string[] = [],
+): Promise<ServiceManager.IManager> {
+  lite ??= createLiteServiceManager(true, { packages }).catch((error: unknown) => {
     lite = undefined;
     throw error;
   });
@@ -204,7 +211,7 @@ export function liteServiceManager(): Promise<ServiceManager.IManager> {
 
 /** The browser's Python (Pyodide through JupyterLite): no server, no account. Loaded on the first run. */
 export function liteKernel(options: JupyterKernelOptions = {}): KernelProvider {
-  return serviceManagerKernel(liteServiceManager, {
+  return serviceManagerKernel(() => liteServiceManager(options.packages), {
     id: options.id ?? 'lite',
     label: options.label ?? 'Python in the browser (Pyodide)',
     kernelName: options.kernelName ?? 'python',
