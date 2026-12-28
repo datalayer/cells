@@ -107,6 +107,8 @@ test('a plot and a table render beside their cells from stored outputs, scroll u
   await page.addInitScript((kept) => {
     if (sessionStorage.getItem('seeded') === null) {
       localStorage.setItem('cells-examples-code-cells:code-cells', JSON.stringify(kept));
+      // The page runs its cells once the kernel is connected: off here, the frames are drawn from what was kept.
+      localStorage.setItem('cells-examples-code-autorun', 'off');
       sessionStorage.setItem('seeded', '1');
     }
   }, KEPT);

@@ -28,6 +28,7 @@ import {
 } from '../../index.js';
 import { headerSizes } from '../../render/viewport.js';
 import CodeCells, {
+  AUTO_RUN_KEY,
   CODE_CELLS_KEY,
   codeCellsModel,
   KERNEL_TARGET_KEY,
@@ -252,6 +253,42 @@ describe('the code cells page', () => {
     expect(readKernelTarget()).toBe('browser');
     window.localStorage.setItem(KERNEL_TARGET_KEY, 'jupyter');
     expect(readKernelTarget()).toBe('browser');
+  });
+
+  it('the cells run by themselves once the kernel is connected, unless the page was told not to', async () => {
+    const mounted = async () => {
+      const div = document.createElement('div');
+      document.body.append(div);
+      root = createRoot(div);
+      act(() =>
+        root!.render(<CodeCells providers={{ browser: fake('lite'), local: fake('local') }} />),
+      );
+      const model = (await import('../../builtins/target.js')).currentCellsCommandTarget()!.model;
+      // The connect, then the runs it starts.
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 50));
+      });
+      return model;
+    };
+    window.localStorage.removeItem(KERNEL_TARGET_KEY);
+    window.localStorage.removeItem(CODE_CELLS_KEY);
+    window.localStorage.removeItem(AUTO_RUN_KEY);
+    const ran = await mounted();
+    for (const [row, col] of [
+      [1, 2],
+      [3, 2],
+      [5, 2],
+    ])
+      expect(ran.code('s1', row, col)?.outputs).toEqual([
+        { output_type: 'stream', name: 'stdout', text: 'ran on lite' },
+      ]);
+    act(() => root!.unmount());
+    root = undefined;
+    window.localStorage.removeItem(CODE_CELLS_KEY);
+    window.localStorage.setItem(AUTO_RUN_KEY, 'off');
+    const asked = await mounted();
+    expect(asked.code('s1', 3, 2)?.lastRun).toBeUndefined();
+    window.localStorage.removeItem(AUTO_RUN_KEY);
   });
 
   it('the local server can be chosen only from this machine; a kept local on another site reads as the browser', () => {

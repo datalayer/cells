@@ -62,6 +62,18 @@ export const KERNEL_TARGETS: readonly {
 /** Where the choice is kept between visits. */
 export const KERNEL_TARGET_KEY = 'cells-examples-kernel';
 
+/** The storage key that turns the page's first run off (`off`): the cells then run only when asked. */
+export const AUTO_RUN_KEY = 'cells-examples-code-autorun';
+
+/** Whether the cells run by themselves once the kernel is connected: yes, unless the page was told `off`. */
+export function readAutoRun(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_RUN_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 /** The hostnames of this machine: a page served from one of them reaches its Jupyter server. */
 const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '::1', '[::1]'];
 
@@ -480,11 +492,16 @@ export default function CodeCells(props: {
     } catch {
       // A private window: the choice lasts the visit.
     }
-    // The kernel starts with the page, and again when another is chosen: no run is needed to see it connect.
+    // The kernel starts with the page, and again when another is chosen, and the cells run on it at once:
+    // what an earlier visit kept is shown untrusted (its plot and table as text) until the cells run here.
     let live = true;
     setMessage('');
     codeRunner(model)
       .connect()
+      .then(() => {
+        if (live && readAutoRun())
+          return model.reactor.executeCommand('cells.code.runAll', { model });
+      })
       .catch((error: Error) => {
         if (live) setMessage(error.message);
       });
