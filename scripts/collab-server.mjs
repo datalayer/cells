@@ -22,7 +22,9 @@ import { register } from 'node:module';
 
 // loro-sync's `lib/` imports its own modules without an extension
 // (`from './relay'`), which bundlers resolve and plain Node refuses
-// (ERR_MODULE_NOT_FOUND): a relative specifier without one is retried with `.js`.
+// (ERR_MODULE_NOT_FOUND): a relative specifier without one is retried with `.js`,
+// and one that names a folder (`from './notebook'`, ERR_UNSUPPORTED_DIR_IMPORT)
+// with the folder's `index.js`.
 register(
   'data:text/javascript,' +
     encodeURIComponent(`
@@ -33,6 +35,8 @@ export async function resolve(specifier, context, next) {
     const relative = specifier.startsWith('./') || specifier.startsWith('../');
     if (error?.code === 'ERR_MODULE_NOT_FOUND' && relative && !specifier.endsWith('.js'))
       return next(specifier + '.js', context);
+    if (error?.code === 'ERR_UNSUPPORTED_DIR_IMPORT' && relative)
+      return next(specifier.replace(/\\/+$/, '') + '/index.js', context);
     throw error;
   }
 }`),
