@@ -194,7 +194,8 @@ jobs:
       - name: The command
         run: |
           cells --help
-          cells show tests/format/workbooks/mixed100k.json
+          cp tests/format/workbooks/mixed100k.json "$RUNNER_TEMP/mixed100k.cells"
+          cells show "$RUNNER_TEMP/mixed100k.cells"
           python -c "from datalayer_cells import __version__; print(__version__)"
       - name: Build the wheel and the sdist (not published here)
         run: |

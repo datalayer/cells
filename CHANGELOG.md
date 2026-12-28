@@ -9,7 +9,7 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
-## Unreleased
+## 1.0.14
 
 ### Changed
 
