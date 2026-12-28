@@ -47,6 +47,7 @@ export const splitViewUser = <U extends SplitViewUser>(user: U): U => ({
  */
 export type SplitViewOffer = 'hidden' | 'unavailable' | 'available';
 
+/** Whether Split view is offered on a page: hidden, said unavailable, or available. */
 export const splitViewOffer = (page: {
   /** Somebody is signed in. */
   readonly signedIn: boolean;

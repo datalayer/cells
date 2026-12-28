@@ -31,12 +31,7 @@
  */
 
 import { CellsProvider, createCellsModel, Spreadsheet } from '@datalayer/cells';
-import {
-  CollaborationStatus,
-  FormulaBar,
-  SheetTabs,
-  splitViewUser,
-} from '@datalayer/cells/chrome';
+import { CollaborationStatus, FormulaBar, SheetTabs, splitViewUser } from '@datalayer/cells/chrome';
 import { joinWorkbookRoomAgain, workbookModel } from '@datalayer/cells/plugin';
 import { Box } from '@datalayer/primer-addons';
 import { useReactorPlatform } from '@datalayer/reactor/react';

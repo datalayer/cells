@@ -153,7 +153,12 @@ describe('a spreadsheet of a space in its room', () => {
   const edit = (id: string, value: number) => {
     const model = workbookModel(id, shell);
     const sheet = model.toJSON().sheets[0];
-    model.dispatch({ type: 'SET_CELLS', sheet: sheet.id, at: { row: 1, col: 1 }, cells: [[value]] });
+    model.dispatch({
+      type: 'SET_CELLS',
+      sheet: sheet.id,
+      at: { row: 1, col: 1 },
+      cells: [[value]],
+    });
     return model;
   };
   const CONNECTED = { status: 'connected', synced: true, readOnly: false } as const;

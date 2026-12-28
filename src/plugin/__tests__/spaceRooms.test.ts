@@ -132,7 +132,10 @@ describe('the door of a space’s spreadsheet', () => {
     const fetched = fetching(async () => answer({}));
     await expect(
       datalayerWorkbookRooms(session({ token: () => undefined })).door('01JSHEET'),
-    ).rejects.toMatchObject({ status: 401, message: expect.stringMatching(/Sign in to Datalayer/) });
+    ).rejects.toMatchObject({
+      status: 401,
+      message: expect.stringMatching(/Sign in to Datalayer/),
+    });
     await expect(
       datalayerWorkbookRooms(session({ spacerUrl: () => '' })).door('01JSHEET'),
     ).rejects.toThrow(/no address for the Datalayer spaces/);

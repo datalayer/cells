@@ -64,14 +64,16 @@ describe('the canvas renderer', () => {
     expect(renderer.counters.overlay).toBe(before.overlay + 1);
   });
 
-  it('repaints every cell when a room\'s document is projected into the model', () => {
+  it("repaints every cell when a room's document is projected into the model", () => {
     const { model, renderer, flush } = setup();
     // What a collaboration binding does with what the others changed: the whole workbook, no patches.
     const other = createCellsModel({ data: model.toJSON(), limits: { rows: 100_000, cols: 50 } });
     other.dispatch({ type: 'SET_CELLS', sheet: 's1', at: { row: 5, col: 2 }, cells: [['remote']] });
     const before = { ...renderer.counters };
     model.replaceData(other.toJSON(), 'remote');
-    expect(rowsChanged({ label: 'remote', commands: [], patches: [], origin: 'remote' }, model, 's1')).toBe('all');
+    expect(
+      rowsChanged({ label: 'remote', commands: [], patches: [], origin: 'remote' }, model, 's1'),
+    ).toBe('all');
     expect(flush()).toBe(1);
     expect(renderer.counters.gridFull).toBe(before.gridFull + 1);
   });

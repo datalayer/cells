@@ -42,6 +42,7 @@ export interface SplitViewToggleProps {
   readonly unavailable: string;
 }
 
+/** The Split view switch of the toolbar: on, off, or said unavailable with the reason. Nothing when hidden. */
 export function SplitViewToggle(props: SplitViewToggleProps): JSX.Element | null {
   const label = useId();
   if (props.offer === 'hidden') return null;
@@ -78,6 +79,7 @@ export interface SplitViewProps {
   readonly children: ReactNode;
 }
 
+/** The page in one pane or two: the second side beside the first when split, each pane on the same room. */
 export function SplitView(props: SplitViewProps): JSX.Element {
   const { split, people } = props;
   if (split && people === undefined)

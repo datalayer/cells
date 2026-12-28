@@ -204,9 +204,10 @@ describe('the two sides', () => {
     show(true);
     const grid = host.querySelector('[data-split-view="on"]') as HTMLElement;
     expect(grid.style.gridTemplateColumns).toBe('minmax(0, 1fr) minmax(0, 1fr)');
-    expect(
-      [...host.querySelectorAll('[data-side]')].map((side) => side.textContent),
-    ).toEqual(['local:ada', `local:ada${SPLIT_VIEW_ID_SUFFIX}`]);
+    expect([...host.querySelectorAll('[data-side]')].map((side) => side.textContent)).toEqual([
+      'local:ada',
+      `local:ada${SPLIT_VIEW_ID_SUFFIX}`,
+    ]);
   });
 
   it('splitting and closing never makes the first side again, and closing unmounts the second', () => {

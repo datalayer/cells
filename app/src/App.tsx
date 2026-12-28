@@ -68,10 +68,7 @@ import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { ShellPlugin } from '@datalayer/reactor-shell';
-import {
-  datalayerSpaces,
-  SpacesPlugin,
-} from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
+import { datalayerSpaces, SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
 import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 import { HomeIcon } from '@primer/octicons-react';
 import { Button, Flash, Text } from '@primer/react';

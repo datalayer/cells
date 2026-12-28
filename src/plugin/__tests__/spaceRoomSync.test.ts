@@ -15,7 +15,11 @@
  * the room was empty or already held a workbook.
  */
 
-import { buildReactorFromPlugins, type OpenArtifactRequest, type ReactorPlatform } from '@datalayer/reactor';
+import {
+  buildReactorFromPlugins,
+  type OpenArtifactRequest,
+  type ReactorPlatform,
+} from '@datalayer/reactor';
 import { type RelayServer, startRelayServer } from '@datalayer/loro-sync/server';
 import { createCanvas } from '@napi-rs/canvas';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,7 +73,8 @@ const type = (model: CellsModel, row: number, col: number, value: string | numbe
   const sheet = model.sheets[0].id;
   model.dispatch({ type: 'SET_CELLS', sheet, at: { row, col }, cells: [[value]] });
 };
-const at = (model: CellsModel, row: number, col: number) => model.value(model.sheets[0].id, row, col);
+const at = (model: CellsModel, row: number, col: number) =>
+  model.value(model.sheets[0].id, row, col);
 
 /** The grid of a side: the canvas renderer on its model, its frames run by hand. */
 const gridOf = (model: CellsModel) => {
@@ -102,7 +107,10 @@ let grids: { dispose(): void }[] = [];
 const doors = vi.fn();
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 200 })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('[]', { status: 200 })),
+  );
   shell = buildReactorFromPlugins(cellsShellPlugins({ backendUrl: 'http://cells.test' }));
   shell.start();
   doors.mockReset();
@@ -177,7 +185,12 @@ describe('a spreadsheet of a space on the two sides of a split view', () => {
     const uid = artifact();
     // Somebody else (the Datalayer editor) seeded the room earlier, and is still there.
     const elsewhere = createCellsModel({ data: FILE });
-    const hosted = bindRoom(elsewhere, { url: relay.url, id: uid, token: 't', user: { id: 'u-bob', name: 'Bob', color: '#bf3989' } });
+    const hosted = bindRoom(elsewhere, {
+      url: relay.url,
+      id: uid,
+      token: 't',
+      user: { id: 'u-bob', name: 'Bob', color: '#bf3989' },
+    });
     bindings.push(hosted);
     await hosted.whenBound();
     type(elsewhere, 2, 0, 'Feb');
@@ -204,7 +217,9 @@ describe('a spreadsheet of a space on the two sides of a split view', () => {
     type(first, 1, 1, 3);
     await poll(() => at(second, 1, 1), 3);
     // The file is written a moment after the edit stops.
-    await expect.poll(() => write.mock.calls.length, { timeout: 10_000, interval: 50 }).toBeGreaterThan(0);
+    await expect
+      .poll(() => write.mock.calls.length, { timeout: 10_000, interval: 50 })
+      .toBeGreaterThan(0);
     type(first, 2, 1, 4);
     await poll(() => at(second, 2, 1), 4);
     type(second, 3, 1, 5);
