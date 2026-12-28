@@ -34,8 +34,6 @@ jobs:
         with:
           node-version: '24'
 
-      # React 18 is installed beside React 19 (react-18, react-dom-18) to test
-      # the hooks against both; its peer on react 18 is what the flag accepts.
       - name: Install
         run: npm install --no-audit --no-fund --legacy-peer-deps
 

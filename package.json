@@ -132,7 +132,7 @@
     "format": "prettier --write .",
     "lint": "prettier --check . && node scripts/check-headers.mjs && node scripts/check-tsdoc.mjs",
     "size": "node scripts/size.mjs",
-    "test": "vitest run && vitest run -c vitest.react18.config.ts",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p examples/tsconfig.json && tsc -p app/tsconfig.json",
     "watch:lib": "tsc -w -p tsconfig.json",
     "functions-page": "node scripts/functions-page.mjs",
@@ -153,8 +153,8 @@
     "echarts": "^5.5.0",
     "echarts-for-react": "^3.0.2",
     "loro-crdt": "^1.21.3",
-    "react": "^18.3.1 || ^19.0.0",
-    "react-dom": "^18.3.1 || ^19.0.0"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
@@ -185,9 +185,7 @@
     "loro-crdt": "^1.21.3",
     "prettier": "^3.6.2",
     "react": "19.2.8",
-    "react-18": "npm:react@18.3.1",
     "react-dom": "19.2.8",
-    "react-dom-18": "npm:react-dom@18.3.1",
     "typescript": "5.9.3",
     "vite": "^7.3.6",
     "vite-plugin-wasm": "^3.5.0",

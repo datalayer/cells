@@ -14,7 +14,7 @@
  * *Go to output* focuses the frame and Escape returns to the grid. A drag of
  * a frame's strip moves it (its offset, one undo step); *Unpin* takes the
  * frame away (`frame: null`, one undo step). The editor
- * overlay is `codeEditor.test.tsx` (Primer's Overlay, out of the React 18 harness).
+ * overlay is `codeEditor.test.tsx` (Primer's Overlay).
  */
 
 import { act } from 'react';
