@@ -37,6 +37,7 @@ const ROOTS = [
 ];
 const TOP_FILES = [
   'vitest.config.ts',
+  'vitest.react18.config.ts',
   'playwright.config.ts',
   'Makefile',
   'pyproject.toml',

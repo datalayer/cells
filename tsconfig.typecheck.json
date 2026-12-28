@@ -22,6 +22,7 @@
     "bench",
     "e2e",
     "vitest.config.ts",
+    "vitest.react18.config.ts",
     "playwright.config.ts"
   ],
   "exclude": []
