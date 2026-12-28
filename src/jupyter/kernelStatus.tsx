@@ -69,7 +69,7 @@ export function KernelStatus({ model, menu = true }: KernelStatusProps) {
         style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
       >
         {/* Before the first connect, the indicator shows no kernel: no sentence beside it. */}
-        <KernelIndicator kernel={connection} />
+        <KernelIndicator kernel={connection} bordered={false} />
         {menu && kernel !== undefined && (
           <ActionMenu>
             <ActionMenu.Button

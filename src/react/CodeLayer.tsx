@@ -260,6 +260,128 @@ export function useDragHandle(options: DragHandleOptions = {}) {
   return { offset, setOffset, dragging, handlers };
 }
 
+/** An edge or a corner of a box, as the compass names it. */
+export type ResizeEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+/** The edges and corners a box is resized by, corners last so they lie over the edges. */
+export const RESIZE_EDGES: readonly ResizeEdge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+
+/** A box as it is resized: its size, and how far its top-left moved (a drag of its top or left). */
+export interface ResizedBox {
+  readonly width: number;
+  readonly height: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/**
+ * A box after a drag of one of its edges or corners by (`moveX`, `moveY`):
+ * the edge follows the pointer, the opposite one stays, and the box is never
+ * smaller than `min`.
+ */
+export function resizedBox(
+  from: ResizedBox,
+  edge: ResizeEdge,
+  moveX: number,
+  moveY: number,
+  min: { readonly width: number; readonly height: number },
+): ResizedBox {
+  let { width, height, dx, dy } = from;
+  if (edge.includes('e')) width = Math.max(min.width, from.width + moveX);
+  if (edge.includes('w')) {
+    width = Math.max(min.width, from.width - moveX);
+    dx = from.dx + from.width - width;
+  }
+  if (edge.includes('s')) height = Math.max(min.height, from.height + moveY);
+  if (edge.includes('n')) {
+    height = Math.max(min.height, from.height - moveY);
+    dy = from.dy + from.height - height;
+  }
+  return { width, height, dx, dy };
+}
+
+/** The thickness of the strip an edge is grabbed by, px; a corner is twice that, square. */
+const RESIZE_GRIP = 6;
+
+const RESIZE_CURSOR: Record<ResizeEdge, string> = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+};
+
+/** Where the grip of an edge or a corner lies on its box. */
+function gripStyle(edge: ResizeEdge): React.CSSProperties {
+  const corner = edge.length === 2;
+  const across = corner ? RESIZE_GRIP * 2 : RESIZE_GRIP;
+  const style: React.CSSProperties = {
+    position: 'absolute',
+    cursor: RESIZE_CURSOR[edge],
+    touchAction: 'none',
+    zIndex: corner ? 2 : 1,
+  };
+  if (edge.includes('n')) style.top = 0;
+  if (edge.includes('s')) style.bottom = 0;
+  if (edge.includes('e')) style.right = 0;
+  if (edge.includes('w')) style.left = 0;
+  if (corner) return { ...style, width: across, height: across };
+  return edge === 'n' || edge === 's'
+    ? { ...style, left: 0, right: 0, height: across }
+    : { ...style, top: 0, bottom: 0, width: across };
+}
+
+/**
+ * The grips of a box resized by its borders and corners: laid over its
+ * edges, each with the cursor of its direction. `measure` says the box's
+ * size when a drag starts; `onResize` is told the box as the pointer moves.
+ */
+export function ResizeGrips(props: {
+  readonly measure: () => ResizedBox;
+  readonly min: { readonly width: number; readonly height: number };
+  readonly onResize: (box: ResizedBox) => void;
+}) {
+  const drag = useRef<{
+    readonly id: number;
+    readonly x: number;
+    readonly y: number;
+    readonly from: ResizedBox;
+  } | null>(null);
+  return (
+    <>
+      {RESIZE_EDGES.map((edge) => (
+        <div
+          key={edge}
+          data-cells-resize={edge}
+          style={gripStyle(edge)}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: props.measure() };
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (d === null || e.pointerId !== d.id) return;
+            e.stopPropagation();
+            props.onResize(resizedBox(d.from, edge, e.clientX - d.x, e.clientY - d.y, props.min));
+          }}
+          onPointerUp={(e) => {
+            if (drag.current?.id === e.pointerId) drag.current = null;
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /** The style of a drag handle: the move cursor, no text selection, no touch scrolling. */
 const HANDLE_STYLE = {
   cursor: 'move',
@@ -748,6 +870,9 @@ export function CodeOutputPreview(props: CodeOutputPreviewProps) {
 /** The overlay's least width, px (§3.13: 560 px at least, or the cell's frame when wider). */
 export const CODE_EDITOR_MIN_WIDTH = 560;
 
+/** The least the overlay is resized to, px: its header and a few lines of source stay in view. */
+export const CODE_EDITOR_MIN_SIZE = { width: 320, height: 160 } as const;
+
 /** The props of `<CodeEditorOverlay>`. */
 export interface CodeEditorOverlayProps {
   readonly model: CellsModel;
@@ -770,7 +895,8 @@ export interface CodeEditorOverlayProps {
 /**
  * *Open in editor* (§3.13, C11-06): Primer's `Overlay` in the grid's own
  * portal root, anchored at the cell, holding the contributed editor, moved
- * by a drag of its header (the focus stays in the editor). Escape, a click
+ * by a drag of its header (the focus stays in the editor) and resized by a
+ * drag of its borders and corners. Escape, a click
  * outside, *Save* and Ctrl+S save the source back (one undo step) and close;
  * Shift+Enter saves and runs the cell as the grid's run does.
  */
@@ -778,6 +904,18 @@ export function CodeEditorOverlay(props: CodeEditorOverlayProps) {
   const { model, sheet, row, col } = props;
   // Dragged by its header: moved for as long as it is open.
   const { offset, dragging, handlers } = useDragHandle();
+  // Resized by its borders and corners: as wide as asked and as tall as its content until then.
+  const box = useRef<HTMLDivElement>(null);
+  const [resized, setResized] = useState<ResizedBox | undefined>();
+  const measure = (): ResizedBox => {
+    const rect = box.current!.getBoundingClientRect();
+    return {
+      width: rect.width,
+      height: rect.height,
+      dx: resized?.dx ?? 0,
+      dy: resized?.dy ?? 0,
+    };
+  };
   const controls = useRef<{ save: () => void } | null>(null);
   const closed = useRef(false);
   const save = () => controls.current?.save();
@@ -834,8 +972,8 @@ export function CodeEditorOverlay(props: CodeEditorOverlayProps) {
         onEscape={close}
         portalContainerName={props.portalName}
         position="absolute"
-        top={props.y + offset.dy}
-        left={props.x + offset.dx}
+        top={props.y + offset.dy + (resized?.dy ?? 0)}
+        left={props.x + offset.dx + (resized?.dx ?? 0)}
         width="auto"
         style={{
           backgroundColor: 'var(--overlay-bgColor, Canvas)',
@@ -847,8 +985,19 @@ export function CodeEditorOverlay(props: CodeEditorOverlayProps) {
         data-cells-dragging={dragging ? '' : undefined}
       >
         <div
+          ref={box}
           data-cells-code-overlay=""
-          style={{ width: props.width, maxWidth: 'calc(100vw - 32px)', padding: 8 }}
+          data-cells-resized={resized !== undefined ? '' : undefined}
+          style={{
+            position: 'relative',
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexDirection: 'column',
+            width: resized?.width ?? props.width,
+            height: resized?.height,
+            maxWidth: 'calc(100vw - 32px)',
+            padding: 8,
+          }}
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDownCapture={(e) => {
             // Before CodeMirror's own bindings: Shift+Enter runs the cell as the grid does, Ctrl+S saves.
@@ -896,7 +1045,7 @@ export function CodeEditorOverlay(props: CodeEditorOverlayProps) {
             ref={editorArea}
             tabIndex={-1}
             data-cells-code-editor-area=""
-            style={{ outline: 'none' }}
+            style={{ outline: 'none', flex: '1 1 auto', minHeight: 0, overflow: 'auto' }}
           >
             {props.editor !== undefined ? (
               <Suspense fallback={<span data-cells-code-loading="">Loading the editor…</span>}>
@@ -906,6 +1055,7 @@ export function CodeEditorOverlay(props: CodeEditorOverlayProps) {
               <PlainEditor {...editorProps} />
             )}
           </div>
+          <ResizeGrips measure={measure} min={CODE_EDITOR_MIN_SIZE} onResize={setResized} />
         </div>
       </Overlay>
     </ThemeProvider>

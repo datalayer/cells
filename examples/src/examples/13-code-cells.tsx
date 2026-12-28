@@ -480,6 +480,17 @@ export default function CodeCells(props: {
     } catch {
       // A private window: the choice lasts the visit.
     }
+    // The kernel starts with the page, and again when another is chosen: no run is needed to see it connect.
+    let live = true;
+    setMessage('');
+    codeRunner(model)
+      .connect()
+      .catch((error: Error) => {
+        if (live) setMessage(error.message);
+      });
+    return () => {
+      live = false;
+    };
   }, [model, target]);
   const run = useCallback(
     (id: string) => {

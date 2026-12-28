@@ -13,6 +13,10 @@ one version (see `RELEASE.md`).
 
 ### Changed
 
+- **The code editor overlay is resized by its borders and corners**
+  (`ResizeGrips`, `resizedBox`), besides being moved by its header. The
+  kernel indicator has no border. The Code cells example starts its kernel
+  with the page.
 - **The browser kernel loads the packages it is asked for at boot**:
   `liteKernel({ packages: ['numpy'] })` (jupyter-react 2.0.34). The Code
   cells example runs on the browser's Pyodide by default, with numpy alone;
