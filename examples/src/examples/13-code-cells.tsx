@@ -286,7 +286,7 @@ export function kernelPlugins(
     ...KERNEL_TARGETS.map((t) =>
       definePlugin({
         name: KERNEL_PLUGIN[t.id],
-        displayName: `Kernel: ${t.label}`,
+        displayName: `Runtime: ${t.label}`,
         description: t.hint,
         octicon: t.id === 'browser' ? 'browser' : 'server',
         contributes: [contribution(CellsKernels, providers[t.id], { id: providers[t.id].id })],
@@ -516,7 +516,7 @@ export default function CodeCells(props: {
         that write what each other read run once per edit, then wait, stale, for you.
       </p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span id="kernel-label">Kernel:</span>
+        <span id="kernel-label">Runtime:</span>
         <SegmentedControl aria-labelledby="kernel-label" size="small">
           {KERNEL_TARGETS.map((t) => (
             <SegmentedControl.Button

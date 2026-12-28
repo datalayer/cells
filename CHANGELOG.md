@@ -13,6 +13,8 @@ one version (see `RELEASE.md`).
 
 ### Changed
 
+- **"Runtime", not "Kernel", in what people read**: the status menu (*Runtime*, *Interrupt runtime*, *Restart runtime*), the editor's messages (*Connecting the runtime…*, *The runtime is not connected*), a run with nothing to run on (*No runtime*), and the Code cells example's chooser. The code keeps its names (`KernelStatus`, `NO_KERNEL`, `datalayer.cells.kernel`).
+- `@datalayer/jupyter-react` `^2.0.35`: a stored plot is drawn once when the runtime connects (it was drawn several times under React StrictMode).
 - **The code editor overlay is resized by its borders and corners**
   (`ResizeGrips`, `resizedBox`), besides being moved by its header. The
   kernel indicator has no border. The Code cells example starts its kernel

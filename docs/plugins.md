@@ -271,7 +271,7 @@ where `connect` resolves, once, on the first run, to a `CellsKernel` whose
 `execute(code)` gives back nbformat outputs. Runs go to the first kernel
 contributed. `@datalayer/cells/jupyter` contributes jupyter-react's (the
 browser's Pyodide, a Jupyter server, a Datalayer runtime); with none, a run
-says *No kernel*. A kernel that is not Python reads the cell's source and
+says *No runtime*. A kernel that is not Python reads the cell's source and
 the values it reads with `programParts(code)` and answers with a
 `display_data` output under `RESULT_MIME`:
 

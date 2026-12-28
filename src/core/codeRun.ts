@@ -583,4 +583,4 @@ export function codeRunner(model: CellsModel): CodeRunner {
 }
 
 /** What a run says when no kernel is contributed. */
-export const NO_KERNEL = 'No kernel';
+export const NO_KERNEL = 'No runtime';

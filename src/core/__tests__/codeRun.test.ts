@@ -208,7 +208,7 @@ describe('running code cells', () => {
     const m = setup(undefined);
     m.dispatch({ type: 'SET_CODE', sheet: 's1', row: 0, col: 2, code: codeCell('1') });
     await expect(m.reactor.executeCommand('cells.code.run', { model: m })).rejects.toThrow(
-      'No kernel',
+      'No runtime',
     );
   });
 

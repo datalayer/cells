@@ -76,9 +76,9 @@ export function KernelStatus({ model, menu = true }: KernelStatusProps) {
               size="small"
               variant="invisible"
               leadingVisual={CpuIcon}
-              aria-label="Kernel actions"
+              aria-label="Runtime actions"
             >
-              Kernel
+              Runtime
             </ActionMenu.Button>
             <ActionMenu.Overlay width="small">
               <ActionList>
@@ -89,7 +89,7 @@ export function KernelStatus({ model, menu = true }: KernelStatusProps) {
                   <ActionList.LeadingVisual>
                     <SquareFillIcon />
                   </ActionList.LeadingVisual>
-                  Interrupt kernel
+                  Interrupt runtime
                 </ActionList.Item>
                 <ActionList.Item
                   disabled={kernel.restart === undefined}
@@ -98,7 +98,7 @@ export function KernelStatus({ model, menu = true }: KernelStatusProps) {
                   <ActionList.LeadingVisual>
                     <SyncIcon />
                   </ActionList.LeadingVisual>
-                  Restart kernel
+                  Restart runtime
                 </ActionList.Item>
               </ActionList>
             </ActionMenu.Overlay>
