@@ -9,6 +9,13 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.18
+
+### Changed
+
+- React 18 and 19: the `react` and `react-dom` peers accept `^18` again beside `^19`, as JupyterLab 4 runs React 18.
+- The Docusaurus integration carries the same version as the other packages.
+
 ## 1.0.15
 
 ### Changed
