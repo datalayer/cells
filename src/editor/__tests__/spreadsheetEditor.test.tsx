@@ -165,6 +165,33 @@ describe('the spreadsheet editor', () => {
     expect(div.querySelector('[data-cells-file-menu]')).not.toBeNull();
   });
 
+  it("shows the people of the room at the end of its first row, just before the host's buttons, and not in the toolbar", () => {
+    const m = createCellsModel({ data: workbook() });
+    const div = render(
+      <SpreadsheetEditor model={m} actions={<button data-host-share="">Share</button>} />,
+    );
+    const row = div.querySelector('[aria-label="Spreadsheet editor"]')!;
+    // A local spreadsheet has no room: nobody is shown.
+    expect(div.querySelector('[data-cells-collaboration]')).toBeNull();
+    act(() => m.setCollaboration({ status: 'connected', synced: true, readOnly: false }));
+    const people = div.querySelectorAll('[data-cells-collaboration]');
+    expect(people.length).toBe(1);
+    expect(row.contains(people[0])).toBe(true);
+    expect(people[0].nextElementSibling?.hasAttribute('data-host-share')).toBe(true);
+    expect(row.lastElementChild?.hasAttribute('data-host-share')).toBe(true);
+    expect(
+      div.querySelector('[aria-label="Spreadsheet toolbar"] [data-cells-collaboration]'),
+    ).toBeNull();
+    // View only: the toolbar goes, the people and the reason stay in the first row.
+    act(() => m.setCollaboration({ status: 'connected', synced: true, readOnly: true }));
+    expect(div.querySelector('[aria-label="Spreadsheet toolbar"]')).toBeNull();
+    expect(
+      row
+        .querySelector('[data-cells-collaboration-notice]')
+        ?.getAttribute('data-cells-collaboration-notice'),
+    ).toBe('view');
+  });
+
   it('takes the host model as it is, and marks it saved when told', () => {
     const model = createCellsModel({ data: workbook() });
     const ref = createRef<SpreadsheetEditorHandle>();

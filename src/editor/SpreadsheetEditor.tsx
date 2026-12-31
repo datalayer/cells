@@ -26,7 +26,6 @@
  * @module editor/SpreadsheetEditor
  */
 
-import { Box } from '@datalayer/primer-addons';
 import { ActionList, ActionMenu, Button, Flash, Spinner, ThemeProvider } from '@primer/react';
 import {
   forwardRef,
@@ -357,6 +356,9 @@ function HeldSpreadsheetEditor({
               {saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
             </Button>
           )}
+          {/* Who else is in the room, and why nothing can be typed in a view-only
+              one: just before the host's own buttons, at the end of the row. */}
+          <CollaborationStatus />
           {actions}
         </div>
         <div
@@ -370,13 +372,13 @@ function HeldSpreadsheetEditor({
             overflow: 'hidden',
           }}
         >
-          {model.readOnly ? (
-            // Nothing to format; who else is there, and why nothing can be typed.
-            <Box sx={{ display: 'flex', p: 1 }}>
-              <CollaborationStatus />
-            </Box>
-          ) : (
-            <Toolbar onError={(message) => tell({ message, variant: 'error' })} />
+          {/* Nothing to format in a read-only workbook. The people of the room
+              are in the row above, not at the end of this one. */}
+          {!model.readOnly && (
+            <Toolbar
+              collaboration={false}
+              onError={(message) => tell({ message, variant: 'error' })}
+            />
           )}
           <FormulaBar />
           <div style={{ flex: 1, minHeight: 0 }}>
