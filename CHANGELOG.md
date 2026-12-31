@@ -9,6 +9,15 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.21
+
+- `SpreadsheetEditor`: the people of the spreadsheet's room are at the end of
+  the editor's first row, just before the buttons the host adds (`actions`:
+  Share), as in the deck's and the board's headers; they were at the end of
+  the formatting toolbar, a row below the host's buttons. A view-only room
+  says why nothing can be typed there too. `Toolbar` keeps its
+  `collaboration` prop for a host that draws the toolbar alone.
+
 ## 1.0.20
 
 - `spreadsheet_show`: a sheet drawn in a conversation, on a host of MCP Apps
