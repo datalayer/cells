@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/cells",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/cells.git"
@@ -122,6 +122,7 @@
     "bench": "node scripts/bench.mjs",
     "bench:compare": "node scripts/bench-compare.mjs",
     "build": "npm run build:lib && npm run build:app",
+    "build:view": "node scripts/view.mjs",
     "build:app": "NODE_OPTIONS=--max-old-space-size=8192 vite build --config app/vite.config.ts",
     "build:lib": "tsc -p tsconfig.json",
     "check:node": "node scripts/check-node-load.mjs",

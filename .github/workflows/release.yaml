@@ -101,8 +101,14 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip build
+          # What draws a spreadsheet in a conversation (`spreadsheet_show`): built before the
+          # package is installed and packed, so both carry it, and its tests are required.
+          test -d node_modules || npm install --no-audit --no-fund --legacy-peer-deps
+          npm run build:view
+          test -f datalayer_cells/view/view.js
+          test -f datalayer_cells/view/view.css
           python -m pip install ".[test]"
-          python -m pytest -q
+          DATALAYER_CELLS_VIEW_BUILT=1 python -m pytest -q
           python -m build --sdist --wheel --outdir dist-py .
           ls -la dist-py
 

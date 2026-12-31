@@ -9,6 +9,20 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.20
+
+- `spreadsheet_show`: a sheet drawn in a conversation, on a host of MCP Apps
+  (Claude, VS Code, the Datalayer chat). The tool names the page
+  `ui://datalayer-cells/view.html` and answers a sentence and a run of rows of
+  one sheet (a formula as its result, with the styles of the cells); the page
+  draws them as a table, each value under its number format by the grid's own
+  formatter, and asks the host for another run of rows, another sheet or a
+  fresh one. It is one document (`datalayer_cells/view/`, built by
+  `npm run build:view`, 11 kB of script, carried by the wheel) with no grid
+  engine and no framework: it holds no token, fetches nothing, computes
+  nothing and writes every value as text. Charts and code cells are not drawn
+  there. Needs loro-sync 2.5.1 or later.
+
 ## 1.0.19
 
 - The `spreadsheets` MCP toolset ships with this package

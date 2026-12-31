@@ -1,4 +1,5 @@
 lib/
+datalayer_cells/view/
 node_modules/
 bench/results/
 tests/

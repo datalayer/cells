@@ -27,7 +27,7 @@ dependencies = [
     "typer>=0.12",
     # Its `mcp` extra: the frame the `spreadsheets` toolset is written in
     # (datalayer_cells.toolset); `formulas`: the results it reads.
-    "loro-sync[mcp,formulas]>=2.5.0",
+    "loro-sync[mcp,formulas]>=2.5.1",
 ]
 
 [project.optional-dependencies]
@@ -61,9 +61,13 @@ path = "datalayer_cells/__version__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["datalayer_cells"]
+# What draws a spreadsheet in a conversation (`spreadsheet_show`), built by
+# `npm run build:view`: git-ignored, so declared.
+artifacts = ["datalayer_cells/view"]
 
 [tool.hatch.build.targets.sdist]
 include = ["datalayer_cells", "src/embed/starterWorkbook.json", "tests/python", "tests/format", "LICENSE", "README.md", "pyproject.toml"]
+artifacts = ["datalayer_cells/view"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
