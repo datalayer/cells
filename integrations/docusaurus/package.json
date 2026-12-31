@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/cells-docusaurus",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "description": "Datalayer Cells in a Docusaurus site: a plugin that checks the site's .cells and .csv files at build time, and a <Cells> component that shows one as a live sheet in an MDX page.",
   "license": "MIT",
   "repository": {

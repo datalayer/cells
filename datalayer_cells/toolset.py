@@ -12,6 +12,7 @@ from typing import Annotated, Any, Dict, List, Optional, Sequence
 from loro_sync.kinds.spreadsheet import SpreadsheetModel, column_index, column_letters, parse_range, range_ref
 from loro_sync.mcp import KindExtension, RoomSession, discover_rooms
 from loro_sync.protocol import KIND_SPREADSHEET
+from mcp.types import CallToolResult
 from pydantic import Field
 from reactor_mcp_server import ToolSpec
 
@@ -25,6 +26,16 @@ Sheet = Annotated[
 
 # The most cells one read returns.
 MAX_CELLS = 5000
+# How many rows the page of a spreadsheet holds at once (the default, and the most), and how many columns.
+SHOWN_ROWS = 100
+SHOWN_ROWS_MAX = 500
+SHOWN_COLUMNS = 50
+# What of a cell's style the page draws.
+_SHOWN_STYLE = ("bold", "italic", "underline", "strike", "color", "fill", "align", "wrap", "format")
+
+
+def _shown_style(style: Dict[str, Any]) -> Dict[str, Any]:
+    return {key: style[key] for key in _SHOWN_STYLE if key in style}
 
 
 def _model(session: RoomSession) -> Any:
@@ -45,12 +56,15 @@ class SpreadsheetsExtension(KindExtension):
     model = SpreadsheetModel
     where = "the cells they selected"
     seeds = True
+    # What draws a spreadsheet in a conversation (`spreadsheet_show`): datalayer_cells/view/, built by `npm run build:view`.
+    view = "datalayer_cells"
     description = "Read and edit a collaborative spreadsheet with the people who have it open."
     instructions = (
         "Cells are named as in a spreadsheet (B3, A1:C10), rows by their number from 1, columns by their "
         "letters. A value starting with `=` is a formula: spreadsheet_read_range reads it with its result, "
         "or with the error it fails with (`#DIV/0!`, `#REF!`, `#NAME?`, `#CYCLE!`). Every edit is seen at "
-        "once by everybody who has the spreadsheet open."
+        "once by everybody who has the spreadsheet open. spreadsheet_show draws a sheet in the conversation, "
+        "for the person: call it when they ask to see the spreadsheet, not to read it yourself."
     )
 
     def tools(self) -> Sequence[ToolSpec]:
@@ -67,6 +81,68 @@ class SpreadsheetsExtension(KindExtension):
                         {**sheet, "used_range": model.used_range(sheet["id"])} for sheet in model.sheets()
                     ]
                 }
+
+        async def show(
+            room_id: RoomId,
+            sheet: Sheet = None,
+            row: Annotated[
+                Optional[int],
+                Field(description="The first row the page holds, from 1. The first row with content when left out.", ge=1),
+            ] = None,
+            max_rows: Annotated[int, Field(description="How many rows the page holds.", ge=1, le=SHOWN_ROWS_MAX)] = SHOWN_ROWS,
+        ) -> CallToolResult:
+            """Show a sheet of a spreadsheet to the person, drawn in the conversation as a table.
+
+            For the person, where the conversation draws pages (MCP Apps).
+            To read cells yourself, use spreadsheet_read_range. The page holds
+            a run of rows of one sheet, each value under its number format,
+            and asks for another run or another sheet by itself. Charts and
+            code cells are not drawn there.
+
+            Returns a sentence saying what is shown; the page is handed the
+            `sheets`, the `sheet` shown, its `used_range`, the `rows` from
+            `top` and `left`, and the `styles` of their cells.
+            """
+            async with self.read(room_id) as session:
+                model = _model(session)
+                sheet_id = model.sheet_id(sheet)
+                name = model.sheet_name(sheet_id)
+                shown: Dict[str, Any] = {
+                    "sheets": model.sheets(),
+                    "sheet": {"id": sheet_id, "name": name},
+                    "used_range": model.engine.used_range(sheet_id),
+                    "top": 0,
+                    "left": 0,
+                    "rows": [],
+                    "first_row": 0,
+                    "total_rows": 0,
+                    "styles": {},
+                }
+                said = f"The sheet {name!r} is shown to the person: it is empty."
+                if shown["used_range"] is not None:
+                    first, left, bottom, right = parse_range(shown["used_range"])
+                    # The widest run of columns a page holds, from the first with content.
+                    right = min(right, left + SHOWN_COLUMNS - 1)
+                    top = first if row is None else row - 1
+                    last = min(bottom, top + max_rows - 1)
+                    shown.update(top=top, left=left, first_row=first, total_rows=bottom - first + 1)
+                    if top <= last:
+                        shown["rows"] = model.engine.values(sheet_id, top, left, last, right, formulas=False)
+                        shown["styles"] = {
+                            f"{at[0]},{at[1]}": _shown_style(stored["s"])
+                            for at, stored in model._positions(sheet_id).items()
+                            if top <= at[0] <= last and left <= at[1] <= right and isinstance(stored.get("s"), dict)
+                        }
+                        said = (
+                            f"The sheet {name!r} is shown to the person: rows {top + 1} to {last + 1} "
+                            f"of its used range {shown['used_range']}."
+                        )
+                    else:
+                        said = f"The sheet {name!r} is shown to the person: no row from {top + 1} in {shown['used_range']}."
+                query = {"room_id": room_id, "sheet": sheet_id, "max_rows": max_rows}
+                if row is not None:
+                    query["row"] = row
+                return self.shown(said, shown, query)
 
         async def read_range(
             room_id: RoomId,
@@ -233,13 +309,14 @@ class SpreadsheetsExtension(KindExtension):
         return [
             self.spec("list_sheets", list_sheets, "List Sheets", read_only=True),
             self.spec("read_range", read_range, "Read Cells", read_only=True),
-            self.spec("set_cells", set_cells, "Set Cells", destructive=True, idempotent=True),
+            self.show_spec(show, "Show Spreadsheet"),
+            self.spec("set_cells", set_cells, "Set Cells", idempotent=True),
             self.spec("insert_rows", insert_rows, "Insert Rows"),
             self.spec("delete_rows", delete_rows, "Delete Rows", destructive=True),
             self.spec("insert_columns", insert_columns, "Insert Columns"),
             self.spec("delete_columns", delete_columns, "Delete Columns", destructive=True),
             self.spec("add_sheet", add_sheet, "Add Sheet"),
-            self.spec("rename_sheet", rename_sheet, "Rename Sheet", destructive=True, idempotent=True),
+            self.spec("rename_sheet", rename_sheet, "Rename Sheet", idempotent=True),
             *self.shared(),
         ]
 

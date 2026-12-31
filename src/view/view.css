@@ -1,0 +1,62 @@
+/*
+ * Copyright (c) 2022-2026 Datalayer, Inc.
+ *
+ * MIT License
+ */
+
+/* The page of a spreadsheet in a conversation. Colours are the frame's (`--dla-*`), which are the host's. */
+.dla-cells {
+  overflow: auto;
+  max-height: 480px;
+  border: 1px solid var(--dla-line);
+  border-radius: 6px;
+}
+.dla-cells table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.dla-cells th,
+.dla-cells td {
+  padding: 3px 8px;
+  border-right: 1px solid var(--dla-line);
+  border-bottom: 1px solid var(--dla-line);
+  white-space: nowrap;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dla-cells th {
+  position: sticky;
+  background: var(--color-background-primary, Canvas);
+  color: var(--dla-dim);
+  font-weight: 400;
+  text-align: center;
+}
+.dla-cells thead th {
+  top: 0;
+  z-index: 2;
+}
+.dla-cells tbody th {
+  left: 0;
+  z-index: 1;
+}
+.dla-cells thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.dla-cells-error {
+  color: var(--dla-danger);
+}
+.dla-cells-tabs {
+  margin: 8px 0 0;
+}
+.dla-cells-tabs:empty {
+  display: none;
+}
+.dla-cells-tabs button[aria-current] {
+  font-weight: 600;
+  opacity: 1;
+  border-color: var(--dla-accent);
+}

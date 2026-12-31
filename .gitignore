@@ -1,4 +1,5 @@
 node_modules/
+datalayer_cells/view/
 lib/
 dist/
 dist-npm/
