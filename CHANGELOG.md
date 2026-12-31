@@ -9,7 +9,7 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
-## Next
+## 1.0.19
 
 - The `spreadsheets` MCP toolset ships with this package
   (`datalayer_cells.toolset`, entry point `datalayer-cells` in
