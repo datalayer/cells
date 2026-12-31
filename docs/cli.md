@@ -104,6 +104,9 @@ A workbook open in several windows is edited in all of them at once: each
 shows the others' cells as they are typed and where the others are. The
 server serves each workbook's room itself (`/api/cells/v1/sync`), keeps it
 in `<cells dir>/.sync`, and the interface goes on saving the `.cells` file.
+`--state-dir <dir>` (or `$DATALAYER_CELLS_STATE_DIR`) keeps the rooms there
+instead: the folder of workbooks then holds its `.cells` files and nothing
+else, which suits a folder under version control.
 There are no accounts: whoever reaches the server's port can open and edit
 every workbook, under the one name the server was started with (`--user`,
 `$DATALAYER_CELLS_USER`, else your user name). See

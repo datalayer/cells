@@ -43,6 +43,7 @@ def create_app(
     with_ui: bool = True,
     cells_dir: str | os.PathLike[str] | None = None,
     opened: Mapping[str, Path] | None = None,
+    state_dir: str | os.PathLike[str] | None = None,
     ai_inference_url: str | None = None,
     sandbox: LocalCodeSandbox | None = None,
     files_root: str | os.PathLike[str] | None = None,
@@ -57,6 +58,10 @@ def create_app(
     (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
     answered at ``GET /config``.
 
+    ``state_dir`` is where the rooms of open workbooks are kept
+    (``$DATALAYER_CELLS_STATE_DIR`` when unset, else the cells directory):
+    elsewhere, the folder of workbooks holds workbook files only.
+
     ``files_root`` is the folder the agent's MCP server works in
     (:mod:`datalayer_cells.mcp`, at ``/mcp``): ``server`` gives the folder it
     runs in, as it gives the code sandbox. Without it, no MCP server.
@@ -68,7 +73,7 @@ def create_app(
     """
     platform = PluginPlatform(extension_group="datalayer.cells.extensions")
     app = create_reactor_host(platform, title="Datalayer Cells", discover=False)
-    store = WorkbookStore(cells_dir, opened)
+    store = WorkbookStore(cells_dir, opened, state_dir)
     app.state.cells_store = store
     config: dict[str, Any] = {
         "opened": sorted(store.opened),

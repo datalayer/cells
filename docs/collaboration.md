@@ -195,7 +195,8 @@ What local sharing is, and is not:
   and every other tool read what was saved. The first page to open a
   workbook seeds its room from the file.
 - **Kept between two runs.** A room is kept in
-  `<cells dir>/.sync/spreadsheet/<room>.loro`, so an edit that reached the
+  `<cells dir>/.sync/spreadsheet/<room>.loro` (under the state directory
+  when `--state-dir` or `$DATALAYER_CELLS_STATE_DIR` names one), so an edit that reached the
   room and not the file is not lost. A file changed by anything but the
   interface's save (the CLI, an editor, an agent) while its room is not in
   memory wins: the room starts again from the file, and a page still open

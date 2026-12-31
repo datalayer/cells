@@ -22,7 +22,7 @@ What a local room is, and is not:
   content. The interface keeps saving the ``.cells`` file through the API, as
   before: the file is what every other ``datalayer cells`` command reads.
 - A room is kept between two lives of the server, in
-  ``<cells dir>/.sync/spreadsheet/<room>.loro``, so an edit that reached the
+  ``<state dir>/.sync/spreadsheet/<room>.loro`` (the cells directory unless a state directory is named), so an edit that reached the
   room and not the file (a page closed in the moment before its save) is not
   lost. A workbook file changed by anything but the interface's save (the
   CLI, an editor, an agent) while its room is not in memory wins over that
@@ -171,7 +171,7 @@ def include_sync_routes(app: FastAPI, workbooks: WorkbookStore, *, user: str | N
     from loro_sync.protocol import ACCESS_UPDATE, ACCESS_VIEW
     from loro_sync.rooms import AdmissionRequest, RoomServer, starlette_endpoint
 
-    store = _room_store(workbooks.directory / SYNC_DIRECTORY, workbooks)
+    store = _room_store(workbooks.state_directory / SYNC_DIRECTORY, workbooks)
 
     def access_of(room: str) -> str | None:
         """What may be done to a room's workbook, or ``None`` when there is none."""
