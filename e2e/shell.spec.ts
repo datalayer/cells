@@ -41,8 +41,13 @@ test('a Reactor shell lists, opens and creates workbooks, and a shell plugin add
   await expect(page.getByRole('toolbar')).toBeVisible();
   await expect(page.getByRole('tablist')).toContainText('Prices');
 
-  // New: an empty workbook, opened; TWICE works there too (the shell's platform).
+  // New: the dialog asks for a name and what to start from; an empty sheet by
+  // default, opened; TWICE works there too (the shell's platform).
   await list.getByRole('button', { name: 'New workbook' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New workbook' });
+  await expect(dialog.getByRole('radio', { name: 'An empty sheet' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(list.getByRole('listitem')).toHaveCount(2);
   const fresh = page.getByRole('grid').first();
   const name = await fresh.getAttribute('aria-label');
@@ -61,6 +66,10 @@ test('a Reactor shell lists, opens and creates workbooks, and a shell plugin add
     'aria-current',
     'true',
   );
+  // The pointer is still where Rename was pressed, over the row's Rename button now: its
+  // tooltip fades in, and axe reads a half-drawn tooltip as a colour contrast violation.
+  await fresh.hover();
+  await expect(page.locator(':popover-open')).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
   await list.getByRole('button', { name: 'Delete Scratch' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(1);

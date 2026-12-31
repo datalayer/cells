@@ -13,17 +13,26 @@ description = "Datalayer Cells for Python: read and write Cells workbooks, as ag
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 # The reactor's PluginManifest is what the `datalayer.cli` entry point hands
 # the Datalayer CLI, as datalayer_decks does; its Typer lists the commands
-# alphabetically (1.5.1), and its host (FastAPI, uvicorn) is `datalayer cells serve`'s.
-dependencies = ["datalayer_reactor>=1.5.1", "typer>=0.12"]
+# alphabetically (1.5.1), and its host (FastAPI, uvicorn) is `datalayer cells server`'s.
+# `server` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
+# `server` gives its agent an MCP server: the file tools of its folder (reactor_mcp_server).
+# `server` serves its workbooks' rooms, and the live workbook joins one: loro-sync
+# (its room server and client; it brings loro-py and websockets).
+dependencies = [
+    "datalayer_reactor[sandbox]>=1.5.5",
+    "reactor_mcp_server>=1.5.10",
+    "typer>=0.12",
+    # Its `mcp` extra: the frame the `spreadsheets` toolset is written in
+    # (datalayer_cells.toolset); `formulas`: the results it reads.
+    "loro-sync[mcp,formulas]>=2.5.0",
+]
 
 [project.optional-dependencies]
-# The live workbook over the collaboration document (loro-py) and the rooms' websocket.
-live = ["loro>=1.10", "websockets>=12"]
 # Pillow: the collage tests compose real images (the browser is mocked, so no playwright).
-test = ["pytest>=8", "httpx>=0.27", "loro>=1.10", "websockets>=12", "pillow>=10"]
+test = ["pytest>=8", "pytest-asyncio>=0.21.0", "httpx>=0.27", "pillow>=10"]
 # `datalayer cells pdf` and `collage`: the print view captured by headless Chromium
 # (then `playwright install chromium`); the collage is composed with Pillow.
 pdf = ["playwright>=1.40", "pillow>=10"]
@@ -31,13 +40,19 @@ pdf = ["playwright>=1.40", "pillow>=10"]
 [project.urls]
 Homepage = "https://github.com/datalayer/cells"
 
-# The command on its own: `cells get book.cells.json A1:C4`.
+# The command on its own: `cells get book.cells A1:C4`.
 [project.scripts]
 cells = "datalayer_cells.cli:main"
 
 # The same group inside the Datalayer CLI: `datalayer cells get …`.
 [project.entry-points."datalayer.cli"]
 cells = "datalayer_cells.cli:plugin"
+
+# The `spreadsheets` toolset, for any reactor_mcp_server host (this package's
+# own server, the Datalayer MCP server): an agent edits a workbook in its
+# room, with the people who have it open (datalayer_cells.toolset).
+[project.entry-points."reactor.mcp.extensions"]
+datalayer-cells = "datalayer_cells.toolset:extension"
 
 # The version lives in datalayer_cells/__version__.py; dev/bump_version.py
 # moves it and package.json together (`make bump-patch`).
@@ -51,4 +66,5 @@ packages = ["datalayer_cells"]
 include = ["datalayer_cells", "src/embed/starterWorkbook.json", "tests/python", "tests/format", "LICENSE", "README.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
+asyncio_mode = "auto"
 testpaths = ["tests/python"]

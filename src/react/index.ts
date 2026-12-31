@@ -27,6 +27,13 @@ export {
   themeFromVariables,
   variantTheme,
 } from './theme.js';
-export { announce, MESSAGES, type Messages } from './messages.js';
+export {
+  announce,
+  type CollaborationNotice,
+  collaborationNotice,
+  MESSAGES,
+  type Messages,
+  READ_ONLY_SENTENCE,
+} from './messages.js';
 export { navigationFor } from './keys.js';
 export { CORE_EXPORTS, MODEL_MEMBERS, type Surface } from './parity.js';

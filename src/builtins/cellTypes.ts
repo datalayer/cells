@@ -272,7 +272,7 @@ export function codeName(value: CellValue, cell: CellTypeCell | undefined): stri
  * (or, before its first run, the source's first line in monospace), `#BUSY!`
  * while it runs, and a corner mark when what it reads changed since its run.
  */
-/** The decoded images of code outputs, by their PNG bytes (base64); `loading` while the browser decodes, `failed` when it could not. */
+/** The decoded images of code outputs, by their PNG bytes (base64) or their SVG markup; `loading` while the browser decodes, `failed` when it could not. */
 const thumbnails = new Map<string, CanvasImageSource | 'loading' | 'failed'>();
 const THUMBNAILS_CAP = 100;
 
@@ -287,7 +287,38 @@ export function firstPng(outputs: readonly CodeOutput[]): string | undefined {
   return undefined;
 }
 
-/** The first line of the outputs' text, or `undefined`: a stream's, an error's, or a display's `text/plain`. */
+/** A picture among a code cell's outputs: what names it in the thumbnails, and what an image loads it from. */
+export interface OutputPicture {
+  /** `image/png` (base64) or `image/svg+xml` (markup). */
+  mime: 'image/png' | 'image/svg+xml';
+  /** The PNG's base64, or the SVG's markup. */
+  data: string;
+}
+
+/**
+ * The first picture of a code cell's outputs, or `undefined`: a display's PNG,
+ * else its SVG. An SVG is drawn as an image, where a browser runs none of
+ * its scripts and loads nothing from it.
+ */
+export function firstPicture(outputs: readonly CodeOutput[]): OutputPicture | undefined {
+  const png = firstPng(outputs);
+  if (png !== undefined) return { mime: 'image/png', data: png };
+  for (const o of outputs) {
+    if (o.output_type !== 'display_data' && o.output_type !== 'execute_result') continue;
+    const svg = ((o as { data?: Record<string, unknown> }).data ?? {})['image/svg+xml'];
+    if (typeof svg === 'string') return { mime: 'image/svg+xml', data: svg };
+    if (Array.isArray(svg)) return { mime: 'image/svg+xml', data: svg.join('') };
+  }
+  return undefined;
+}
+
+/** What Python prints for an object with no text of its own (`<IPython.core.display.HTML object>`): it says nothing of the output. */
+const OBJECT_REPR = /^<[\w.]+ object(?: at 0x[0-9a-fA-F]+)?>$/;
+
+/**
+ * The first line of the outputs' text, or `undefined`: a stream's, an error's, or a display's `text/plain`,
+ * unless that text is only the name of the object displayed.
+ */
 export function firstOutputLine(outputs: readonly CodeOutput[]): string | undefined {
   for (const o of outputs) {
     let text: unknown;
@@ -298,17 +329,27 @@ export function firstOutputLine(outputs: readonly CodeOutput[]): string | undefi
     if (Array.isArray(text)) text = text.join('');
     if (typeof text !== 'string') continue;
     const line = text.split('\n').find((l) => l.trim() !== '');
-    if (line !== undefined) return line.trim();
+    if (line === undefined) continue;
+    const display = o.output_type === 'display_data' || o.output_type === 'execute_result';
+    if (display && OBJECT_REPR.test(line.trim())) continue;
+    return line.trim();
   }
   return undefined;
 }
 
 /**
- * The thumbnail of a PNG output: decoded once through the platform's `Image`
- * (the browser's; a test lends `@napi-rs/canvas`'s), the grid repainted when
- * it arrives. `undefined` while it loads or when nothing can decode.
+ * The thumbnail of an output's picture (a PNG's base64, or an `OutputPicture`):
+ * decoded once through the platform's `Image` (the browser's; a test lends
+ * `@napi-rs/canvas`'s), the grid repainted when it arrives. `undefined` while
+ * it loads or when nothing can decode.
  */
-export function thumbnailOf(png: string, repaint: () => void): CanvasImageSource | undefined {
+export function thumbnailOf(
+  picture: string | OutputPicture,
+  repaint: () => void,
+): CanvasImageSource | undefined {
+  const { mime, data } =
+    typeof picture === 'string' ? ({ mime: 'image/png', data: picture } as OutputPicture) : picture;
+  const png = mime === 'image/png' ? data : `svg:${data}`;
   const cached = thumbnails.get(png);
   if (cached === 'loading' || cached === 'failed') return undefined;
   if (cached !== undefined) return cached;
@@ -328,7 +369,11 @@ export function thumbnailOf(png: string, repaint: () => void): CanvasImageSource
   const bytes = (globalThis as { Buffer?: { from(s: string, e: string): unknown } }).Buffer;
   // Node's canvas takes the bytes and decodes at once; a browser takes the data URL and decodes later.
   (image as { src: unknown }).src =
-    bytes !== undefined ? bytes.from(png, 'base64') : `data:image/png;base64,${png}`;
+    bytes !== undefined
+      ? bytes.from(data, mime === 'image/png' ? 'base64' : 'utf8')
+      : mime === 'image/png'
+        ? `data:image/png;base64,${data}`
+        : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(data)}`;
   if (image.complete && image.naturalWidth > 0) {
     thumbnails.set(png, image);
     return image;
@@ -361,8 +406,8 @@ export const code: CellType = {
     ctx.lineTo(bx + size * 0.78, by + size * 0.72);
     ctx.stroke();
     let after = { ...rect, x: bx + size, width: rect.width - (bx + size - rect.x) };
-    // A rich output's preview in the cell (§3.13): a PNG's thumbnail, scaled to the cell's height.
-    const png = state === 'running' ? undefined : firstPng(outputs);
+    // A rich output's preview in the cell (§3.13): a picture's thumbnail (PNG, else SVG), scaled to the cell's height.
+    const png = state === 'running' ? undefined : firstPicture(outputs);
     if (png !== undefined && m !== undefined) {
       const image = thumbnailOf(png, () => m.repaint());
       if (image !== undefined) {

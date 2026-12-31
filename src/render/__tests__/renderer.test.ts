@@ -7,7 +7,7 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
 import { createCellsModel } from '../../core/index.js';
-import { CanvasRenderer, rowsTouched } from '../renderer.js';
+import { CanvasRenderer, rowsChanged, rowsTouched } from '../renderer.js';
 import { TEST_THEME } from './harness.js';
 
 /** A renderer on Node canvases, with frames run by hand. */
@@ -62,6 +62,20 @@ describe('the canvas renderer', () => {
     expect(renderer.counters.gridFull).toBe(before.gridFull);
     expect(renderer.counters.gridPartial).toBe(before.gridPartial);
     expect(renderer.counters.overlay).toBe(before.overlay + 1);
+  });
+
+  it("repaints every cell when a room's document is projected into the model", () => {
+    const { model, renderer, flush } = setup();
+    // What a collaboration binding does with what the others changed: the whole workbook, no patches.
+    const other = createCellsModel({ data: model.toJSON(), limits: { rows: 100_000, cols: 50 } });
+    other.dispatch({ type: 'SET_CELLS', sheet: 's1', at: { row: 5, col: 2 }, cells: [['remote']] });
+    const before = { ...renderer.counters };
+    model.replaceData(other.toJSON(), 'remote');
+    expect(
+      rowsChanged({ label: 'remote', commands: [], patches: [], origin: 'remote' }, model, 's1'),
+    ).toBe('all');
+    expect(flush()).toBe(1);
+    expect(renderer.counters.gridFull).toBe(before.gridFull + 1);
   });
 
   it('repaints only the edited rows', () => {

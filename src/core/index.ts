@@ -71,10 +71,13 @@ export {
   createCellsModel,
   type ClipboardMark,
   type CodeState,
+  type CollaborationState,
   type EditListener,
   type EditState,
+  type HistoryDelegate,
   type Origin,
   type RemotePeer,
+  type RevealTarget,
   type SelectionListener,
   type Transaction,
 } from './model.js';
@@ -290,3 +293,10 @@ export {
   CellsNavigationPlugin,
   NAVIGATION_COMMANDS,
 } from '../builtins/navigation.js';
+export {
+  CELLS_FILE_EXTENSION,
+  CELLS_FILE_MEDIA_TYPE,
+  isCellsFileName,
+  parseCellsFile,
+  serializeCellsFile,
+} from './file.js';

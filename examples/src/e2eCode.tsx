@@ -36,7 +36,7 @@ const kernel = localKernel();
 const reactor = buildCellsReactor([
   definePlugin({
     name: '@datalayer/cells-e2e-local-kernel',
-    displayName: 'Kernel: Jupyter (local)',
+    displayName: 'Runtime: Jupyter (local)',
     description: 'The local Jupyter server, bound to the page’s document.',
     contributes: [
       contribution(

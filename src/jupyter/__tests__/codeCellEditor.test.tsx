@@ -165,7 +165,7 @@ describe('the code editor of ./jupyter', () => {
     const div = mount(<CodeCellEditor model={m} sheet="s1" row={1} col={1} onClose={() => {}} />);
     await tick();
     expect(div.querySelector('[data-cells-code-editor-kernel]')!.textContent).toBe(
-      'Connecting the kernel…',
+      'Connecting the runtime…',
     );
     expect(div.querySelector('textarea[aria-label="Source"]')).not.toBeNull();
     expect(div.querySelector('[data-mock-jupyter-output]')!.textContent).toBe('two');

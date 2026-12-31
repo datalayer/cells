@@ -7,7 +7,7 @@
 /**
  * The sheet itself, in the browser: the grid's `<Spreadsheet>` under a
  * Primer theme, from a workbook the page imported or a file the site serves
- * (a `.cells.json` validated by the grid's loader, a `.csv` parsed by its
+ * (a `.cells` validated by the grid's loader, a `.csv` parsed by its
  * parser), in the site's colour mode.
  *
  * It imports nothing of Docusaurus: the colour mode is read from the

@@ -9,7 +9,7 @@
 /**
  * The Code cells page: it mounts with its two code cells and D2's formula
  * over C2, and the kernel toggle switches the `datalayer.cells.kernel`
- * provider the grid runs on (the kernels mocked: neither Pyodide nor prod1
+ * provider the grid runs on (the kernels mocked: neither Pyodide nor a server
  * is reached here), keeping the choice in localStorage; the local server
  * only on a page served from this machine. C4 and C6 show on a hover (no
  * frame); a frame pinned or unpinned is kept per page across a reload.
@@ -28,11 +28,13 @@ import {
 } from '../../index.js';
 import { headerSizes } from '../../render/viewport.js';
 import CodeCells, {
+  AUTO_RUN_KEY,
   CODE_CELLS_KEY,
   codeCellsModel,
   KERNEL_TARGET_KEY,
   keepCodeCells,
   readCodeCells,
+  BROWSER_PACKAGES,
   readKernelTarget,
   targetAvailable,
 } from '../../../examples/src/examples/13-code-cells.js';
@@ -134,7 +136,7 @@ describe('the code cells page', () => {
     act(() =>
       root!.render(
         <CodeCells
-          providers={{ jupyter: fake('prod1'), local: fake('local'), browser: fake('lite') }}
+          providers={{ browser: fake('lite'), local: fake('local') }}
           renderer={MOCK_RENDERER}
         />,
       ),
@@ -165,12 +167,17 @@ describe('the code cells page', () => {
 
   it('holds the table, the two code cells and the formula over C2', () => {
     const m = codeCellsModel({
-      jupyter: fake('prod1'),
-      local: fake('local'),
       browser: fake('lite'),
+      local: fake('local'),
     });
     expect(m.code('s1', 1, 2)?.source).toContain('cells["B2:B7"]');
-    expect(m.code('s1', 3, 2)?.source).toContain('matplotlib');
+    // numpy alone, loaded while the browser kernel boots: no pandas, no matplotlib to download.
+    expect(BROWSER_PACKAGES).toEqual(['numpy']);
+    for (const row of [1, 3, 5]) {
+      expect(m.code('s1', row, 2)?.source).toContain('import numpy as np');
+      expect(m.code('s1', row, 2)?.source).not.toMatch(/pandas|matplotlib/);
+    }
+    expect(m.code('s1', 3, 2)?.source).toContain('SVG(');
     expect(m.code('s1', 3, 2)?.frame).toBeNull();
     expect(m.code('s1', 5, 2)?.frame).toBeNull();
     expect(m.content('s1', 1, 3)?.formula).toBe('C2*2');
@@ -180,8 +187,8 @@ describe('the code cells page', () => {
   it('every code cell runs again by itself, once, when a cell it read changes after its run', async () => {
     const runs: string[] = [];
     const counting: KernelProvider = {
-      id: 'prod1',
-      label: 'prod1',
+      id: 'lite',
+      label: 'lite',
       connect: async () => ({
         execute: async (code: string) => {
           const last = code.trimEnd().split('\n').pop()!;
@@ -191,10 +198,7 @@ describe('the code cells page', () => {
       }),
     };
     // The test's renderer: jupyter-react's lazy one would load @lumino/dragdrop, which jsdom cannot.
-    const m = codeCellsModel(
-      { jupyter: counting, local: fake('local'), browser: fake('lite') },
-      MOCK_RENDERER,
-    );
+    const m = codeCellsModel({ browser: counting, local: fake('local') }, MOCK_RENDERER);
     for (const row of [1, 3, 5]) expect(m.code('s1', row, 2)?.run).toBe('auto');
     // Nothing runs on open, nor on an edit before a cell's first run.
     m.dispatch({ type: 'SET_CELLS', sheet: 's1', at: { row: 2, col: 1 }, cells: [[16]] });
@@ -210,9 +214,9 @@ describe('the code cells page', () => {
     codeRunner(m).dispose();
   });
 
-  it('prod1 by default; the toggle switches the kernel provider of the point and keeps the choice; Browser is off', async () => {
+  it('the browser by default; the toggle switches the kernel provider of the point and keeps the choice; no prod1 kernel', async () => {
     window.localStorage.removeItem(KERNEL_TARGET_KEY);
-    const fakes = { jupyter: fake('prod1'), local: fake('local'), browser: fake('lite') };
+    const fakes = { browser: fake('lite'), local: fake('local') };
     const div = document.createElement('div');
     document.body.append(div);
     root = createRoot(div);
@@ -220,15 +224,16 @@ describe('the code cells page', () => {
     const grid = div.querySelector<HTMLElement>('[role="grid"]')!;
     const model = (await import('../../builtins/target.js')).currentCellsCommandTarget()!.model;
     const providers = () => model.reactor.getContributions(CellsKernels).map((c) => c.value.id);
-    expect(providers()).toEqual(['prod1']);
-    expect(div.querySelector('[data-kernel-hint]')!.textContent).toContain('prod1.datalayer.run');
+    expect(providers()).toEqual(['lite']);
+    expect(div.querySelector('[data-kernel-hint]')!.textContent).toContain('Pyodide');
+    expect(div.textContent).not.toContain('prod1');
     const button = (label: string) =>
       [...div.querySelectorAll('button')].find((b) => b.textContent === label)!;
     expect(
       [...div.querySelectorAll('[aria-labelledby="kernel-label"] button')].map(
         (b) => b.textContent,
       ),
-    ).toEqual(['Jupyter (prod1)', 'Jupyter (local)', 'Browser']);
+    ).toEqual(['Browser', 'Jupyter (local)']);
     act(() => button('Jupyter (local)').click());
     expect(providers()).toEqual(['local']);
     expect(div.querySelector('[data-kernel-hint]')!.textContent).toContain('localhost:8888');
@@ -242,28 +247,65 @@ describe('the code cells page', () => {
     expect(model.code('s1', 1, 2)?.outputs).toEqual([
       { output_type: 'stream', name: 'stdout', text: 'ran on local' },
     ]);
-    // Browser is shown, not chosen; a kept 'browser' reads as prod1.
+    // Back to the browser; a choice kept by an earlier version of the page reads as the browser.
     act(() => button('Browser').click());
-    expect(providers()).toEqual(['local']);
-    window.localStorage.setItem(KERNEL_TARGET_KEY, 'browser');
-    expect(readKernelTarget()).toBe('jupyter');
+    expect(providers()).toEqual(['lite']);
+    expect(readKernelTarget()).toBe('browser');
+    window.localStorage.setItem(KERNEL_TARGET_KEY, 'jupyter');
+    expect(readKernelTarget()).toBe('browser');
   });
 
-  it('the local server can be chosen only from this machine; a kept local on another site reads as prod1, Browser never', () => {
+  it('the cells run by themselves once the kernel is connected, unless the page was told not to', async () => {
+    const mounted = async () => {
+      const div = document.createElement('div');
+      document.body.append(div);
+      root = createRoot(div);
+      act(() =>
+        root!.render(<CodeCells providers={{ browser: fake('lite'), local: fake('local') }} />),
+      );
+      const model = (await import('../../builtins/target.js')).currentCellsCommandTarget()!.model;
+      // The connect, then the runs it starts.
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 50));
+      });
+      return model;
+    };
+    window.localStorage.removeItem(KERNEL_TARGET_KEY);
+    window.localStorage.removeItem(CODE_CELLS_KEY);
+    window.localStorage.removeItem(AUTO_RUN_KEY);
+    const ran = await mounted();
+    for (const [row, col] of [
+      [1, 2],
+      [3, 2],
+      [5, 2],
+    ])
+      expect(ran.code('s1', row, col)?.outputs).toEqual([
+        { output_type: 'stream', name: 'stdout', text: 'ran on lite' },
+      ]);
+    act(() => root!.unmount());
+    root = undefined;
+    window.localStorage.removeItem(CODE_CELLS_KEY);
+    window.localStorage.setItem(AUTO_RUN_KEY, 'off');
+    const asked = await mounted();
+    expect(asked.code('s1', 3, 2)?.lastRun).toBeUndefined();
+    window.localStorage.removeItem(AUTO_RUN_KEY);
+  });
+
+  it('the local server can be chosen only from this machine; a kept local on another site reads as the browser', () => {
     expect(targetAvailable('local', 'localhost')).toBe(true);
     expect(targetAvailable('local', '127.0.0.1')).toBe(true);
     expect(targetAvailable('local', '::1')).toBe(true);
     expect(targetAvailable('local', 'cells.datalayer.tech')).toBe(false);
-    expect(targetAvailable('jupyter', 'cells.datalayer.tech')).toBe(true);
-    expect(targetAvailable('browser', 'localhost')).toBe(false);
+    expect(targetAvailable('browser', 'cells.datalayer.tech')).toBe(true);
+    expect(targetAvailable('browser', 'localhost')).toBe(true);
     window.localStorage.setItem(KERNEL_TARGET_KEY, 'local');
-    expect(readKernelTarget('cells.datalayer.tech')).toBe('jupyter');
+    expect(readKernelTarget('cells.datalayer.tech')).toBe('browser');
     expect(readKernelTarget('127.0.0.1')).toBe('local');
   });
 
   it('keeps the code cells per page: a pin where dropped, an unpin and the last run come back on the next model', () => {
     window.localStorage.removeItem(CODE_CELLS_KEY);
-    const fakes = { jupyter: fake('prod1'), local: fake('local'), browser: fake('lite') };
+    const fakes = { browser: fake('lite'), local: fake('local') };
     const m = codeCellsModel(fakes, undefined, readCodeCells());
     const stop = keepCodeCells(m);
     const c6 = m.code('s1', 5, 2)!;

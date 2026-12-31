@@ -64,7 +64,9 @@ first run of a session is always a person's gesture.
 
 Runs go to the first `datalayer.cells.kernel` contribution (a
 `KernelProvider`: `{ id, label, connect() }`). `@datalayer/cells/jupyter`
-offers `liteKernel()` (JupyterLite's Pyodide, in the page, no server) and
+offers `liteKernel()` (JupyterLite's Pyodide, in the page, no server;
+`liteKernel({ packages: ['numpy'] })` loads packages of the Pyodide
+distribution while it boots, so a cell imports them at once) and
 `serviceManagerKernel(manager)` (a Jupyter server or a Datalayer runtime),
 and `CellsJupyterPlugin(provider)` contributes one with jupyter-react's
 `Output` and `Cell` as the code renderer, each under jupyter-react's theme
@@ -88,11 +90,12 @@ gives it the source and the values read, and it answers with a
 The kernel holds a live copy of the workbook, the collaboration document
 (the Loro document of the collab entry), bound to
 `datalayer_cells.LiveWorkbook` through loro-py (`pip install
-datalayer-cells[live]`), over one of two transports the page chooses:
+datalayer-cells`), over one of two transports the page chooses:
 
-- a room joined over the rooms' websocket with the page's token
-  (`datalayer_cells.join(url, room, token)`): a server kernel, a second peer
-  beside the page, its writes merged like another person's;
+- the spreadsheet's room, joined with what its door answers
+  (`datalayer_cells.join(endpoint, room_id, token)`, over loro-sync's
+  `RoomClient`): a server kernel, a second peer beside the page, its writes
+  merged like another person's ([collaboration](collaboration.md#python));
 - the `datalayer.cells` Jupyter comm the page opens on the kernel it runs
   code on (`openCellsComm` in `./jupyter`; a kernel with a `binding`
   opens it on the first run): the page sends the document's snapshot, then

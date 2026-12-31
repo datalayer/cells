@@ -8,7 +8,7 @@
  * The code cell commands (§3.13): make the active cell a code cell, run it
  * (Shift+Enter on a code cell), run every code cell of the sheet, interrupt.
  * Running needs a kernel (`datalayer.cells.kernel`, which `./jupyter`
- * contributes); without one a run says *No kernel*.
+ * contributes); without one a run says *No runtime*.
  *
  * @module builtins/code
  */

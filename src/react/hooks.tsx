@@ -44,7 +44,9 @@ import { type CellsWorkbook, fromRows, validateWorkbook } from '../core/format.j
 import {
   type CellsModel,
   type CellsModelOptions,
+  type CollaborationState,
   type RemotePeer,
+  type RevealTarget,
   type ClipboardMark,
   createCellsModel,
   type EditState,
@@ -62,7 +64,7 @@ import {
 } from '../core/selection.js';
 import type { Style } from '../core/styles.js';
 import type { CellValue } from '../core/values.js';
-import { type Position, type Zone } from '../core/zone.js';
+import { columnLetters, type Position, type Zone, zoneToA1 } from '../core/zone.js';
 import {
   type CellType,
   type Resolved,
@@ -650,6 +652,72 @@ export function usePresence(): readonly RemotePeer[] {
     () => model.remotePresence,
     () => model.remotePresence,
   );
+}
+
+/** A person in the room, as the collaborators' list shows them: one entry for all their tabs and devices. */
+export interface CellsCollaborator {
+  readonly id: string;
+  readonly name: string;
+  readonly color: string;
+  readonly avatarUrl?: string;
+  /** Whether one of their grids has the focus. */
+  readonly focused: boolean;
+  /** Where they are: `Sheet1!B2`, `Sheet1!B2:C4`. */
+  readonly detail: string;
+  /** Their active cell. */
+  readonly at: RevealTarget;
+}
+
+/**
+ * The model's room (§3.9): how it stands (`null` in no room), the other people in it
+ * and how to go to one of them. The local user's other tabs are not in the list.
+ * Re-renders when the room's state or the presence changes, never on a cell edit.
+ */
+export function useCollaboration(): {
+  state: CollaborationState | null;
+  collaborators: readonly CellsCollaborator[];
+  /** Select a collaborator's active cell and scroll the grid to it. */
+  goTo: (id: string) => void;
+} {
+  const model = useCells();
+  const state = useSyncExternalStore(
+    useCallback((notify: () => void) => model.subscribeCollaboration(() => notify()), [model]),
+    () => model.collaboration,
+    () => model.collaboration,
+  );
+  const peers = usePresence();
+  const collaborators = useMemo(() => {
+    const byUser = new Map<string, RemotePeer>();
+    for (const peer of peers) {
+      if (peer.self) continue;
+      const lead = byUser.get(peer.user.id);
+      // The tab that has the focus speaks for its user.
+      if (lead === undefined || (peer.focused && !lead.focused)) byUser.set(peer.user.id, peer);
+    }
+    return [...byUser.values()].map((peer): CellsCollaborator => {
+      const zone = peer.zones[peer.zones.length - 1];
+      const single = zone.top === zone.bottom && zone.left === zone.right;
+      const cell = `${columnLetters(peer.active.col)}${peer.active.row + 1}`;
+      const name = model.workbook.hasSheet(peer.sheet) ? model.sheet(peer.sheet).name : peer.sheet;
+      return {
+        id: peer.user.id,
+        name: peer.user.name,
+        color: peer.user.color,
+        ...(peer.user.avatarUrl !== undefined ? { avatarUrl: peer.user.avatarUrl } : {}),
+        focused: peer.focused,
+        detail: `${name}!${single ? cell : zoneToA1(zone)}`,
+        at: { sheet: peer.sheet, row: peer.active.row, col: peer.active.col },
+      };
+    });
+  }, [model, peers]);
+  const goTo = useCallback(
+    (id: string) => {
+      const who = collaborators.find((c) => c.id === id);
+      if (who !== undefined && model.workbook.hasSheet(who.at.sheet)) model.reveal(who.at);
+    },
+    [model, collaborators],
+  );
+  return useMemo(() => ({ state, collaborators, goTo }), [state, collaborators, goTo]);
 }
 
 /** What `useCharts().insert` takes: a full chart, or a type and a selection to infer its data from. */

@@ -145,7 +145,11 @@
     "bundle.chrome.kB": {
       "max": 40,
       "unit": "kB",
-      "where": "size"
+      "where": "size",
+      "accepted": {
+        "value": 13.87,
+        "why": "Accepted by the user on 18 December 2026 (\"yes raise the budget\"): the editor's toolbar (an icon and a name on every command, pressed states, alignment, wrap, decimals, borders, clear formatting, rows and columns, text colour, fill, functions) and the formula bar's enter and cancel grew the entry from 8.63 kB (the last main run) to 13.87 kB (9182edd); the base moves up to it until a green run makes the size the base."
+      }
     },
     "charts.option10k.ms": {
       "max": 5,

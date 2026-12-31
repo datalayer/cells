@@ -4,7 +4,7 @@
 
 """The workbooks API: list, read, write and delete workbooks as CellsWorkbook JSON.
 
-Mounted under ``/cells`` by ``datalayer cells serve``, as ``datalayer_decks``
+Mounted under ``/cells`` by ``datalayer cells server``, as ``datalayer_decks``
 mounts its decks under ``/decks``; the interface reads and saves through it.
 """
 
@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from .format import FormatError
-from .storage import InvalidWorkbookId, WorkbookNotFound, WorkbookStore
+from .storage import InvalidWorkbookId, WorkbookNotFound, WorkbookStore, workbook_id
 
 
 class WorkbookPayload(BaseModel):
@@ -71,8 +71,17 @@ def build_cells_router(store: WorkbookStore, ui_index: Path | None = None) -> AP
             raise refused(error) from error
 
     @router.post("", status_code=201)
-    def create_workbook(payload: WorkbookPayload) -> dict[str, Any]:
+    def create_workbook(payload: WorkbookPayload, request: Request) -> dict[str, Any]:
+        """Write a workbook at its address; with ``If-None-Match: *``, refused when there is one already."""
         try:
+            if request.headers.get("if-none-match") == "*":
+                taken = workbook_id(payload.collection, payload.slug)
+                try:
+                    store.path(taken)
+                except WorkbookNotFound:
+                    pass
+                else:
+                    raise HTTPException(status_code=409, detail=f"There is a workbook {taken} already.")
             return store.put(payload.collection, payload.slug, payload.workbook).to_dict()
         except (InvalidWorkbookId, FormatError) as error:
             raise refused(error) from error

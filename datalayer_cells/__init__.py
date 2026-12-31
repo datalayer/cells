@@ -5,8 +5,8 @@
 """Datalayer Cells for Python: read and write Cells workbooks, as agents do.
 
 The ``CellsWorkbook`` JSON format with the same validation as
-``@datalayer/cells``, and the ``datalayer cells`` command. Live rooms
-(the Loro schema) come with the collaboration milestone.
+``@datalayer/cells``, the ``datalayer cells`` command, and the live
+workbook: a peer of the page over its Jupyter comm or in its room.
 """
 
 from .__version__ import __version__
@@ -24,14 +24,14 @@ from .charts import (
 from .format import CELL_ERRORS, FORMAT_VERSION, FormatError, check_code, validate_workbook
 from .workbook import Workbook, column_index, column_letters, parse_a1, parse_input, parse_zone
 from .live import JsonStore, LiveWorkbook, LoroStore, SpillError
-from .transport import COMM_TARGET, CommTransport, RoomClient, current, register_comm_target
+from .transport import COMM_TARGET, CommTransport, RoomNotSeeded, RoomPeer, current, register_comm_target, room_endpoint
 
 
 class _Cells:
     """``from datalayer_cells import cells``: the workbook this kernel is bound to, connected on first use.
 
     Inside a Jupyter kernel the page opens the ``datalayer.cells`` comm (its target
-    is registered on import); ``join(url, room, token)`` binds a room instead.
+    is registered on import); ``join(url, room_id, token)`` binds a room instead.
     """
 
     _workbook: LiveWorkbook | None = None
@@ -41,7 +41,7 @@ class _Cells:
             transport = current()
             if transport is None:
                 raise RuntimeError(
-                    "No workbook is bound to this kernel: the page opens the datalayer.cells comm when it runs a code cell, or call datalayer_cells.join(url, room, token)."
+                    "No workbook is bound to this kernel: the page opens the datalayer.cells comm when it runs a code cell, or call datalayer_cells.join(url, room_id, token)."
                 )
             self._workbook = transport.workbook
         return self._workbook
@@ -64,12 +64,26 @@ class _Cells:
 cells = _Cells()
 
 
-def join(url: str, room: str, token: str | None = None, timeout: float = 10.0) -> LiveWorkbook:
-    """Join a room over the rooms' websocket as a peer and bind ``cells`` to it."""
-    client = RoomClient(url, room, token)
-    client.wait(timeout)
-    workbook = LiveWorkbook(client.store)
-    workbook.room = client  # type: ignore[attr-defined]
+def join(
+    url: str,
+    room_id: str,
+    token: str | None = None,
+    *,
+    user: dict | None = None,
+    timeout: float = 10.0,
+) -> LiveWorkbook:
+    """Join a spreadsheet room as a peer and bind ``cells`` to it.
+
+    The room is at ``<url>/spreadsheet/<room_id>?token=<token>``: ``url`` and
+    ``token`` are what the workbook's door answers (``endpoint`` and ``token``);
+    an ``endpoint`` that is a path is made an address with
+    ``room_endpoint(endpoint, door_url)``.
+    ``user`` is this peer in the presence (``{"id", "name", "color"}``); the
+    returned workbook's ``room`` is the ``RoomPeer`` (``select``, ``peers``, ``close``).
+    """
+    peer = RoomPeer(url, room_id, token, user=user, timeout=timeout)
+    workbook = LiveWorkbook(peer.store)
+    workbook.room = peer  # type: ignore[attr-defined]
     cells.bind(workbook)
     return workbook
 
@@ -108,7 +122,9 @@ __all__ = [
     "JsonStore",
     "LiveWorkbook",
     "LoroStore",
-    "RoomClient",
+    "RoomNotSeeded",
+    "room_endpoint",
+    "RoomPeer",
     "SpillError",
     "cells",
     "connect",

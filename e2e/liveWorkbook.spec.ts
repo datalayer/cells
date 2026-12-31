@@ -17,7 +17,7 @@ import { expect, test } from '@playwright/test';
  * leaves the range as it was on both peers, and one spilled into empty cells
  * fills its range on both.
  *
- * The kernel's environment needs `datalayer_cells[live]`, pandas, ipykernel
+ * The kernel's environment needs `datalayer_cells`, pandas, ipykernel
  * and jupyter_server; `CELLS_JUPYTER` names the `jupyter` to start (default:
  * the one on the PATH). Without one the suite skips, unless
  * `CELLS_CODE_KERNEL=1` (CI) makes that a failure.

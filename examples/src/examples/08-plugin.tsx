@@ -271,7 +271,7 @@ export default function Plugin() {
         row 1 is locked by its edit gate, and the fill handle extends Roman numerals (C2:C4) once
         the built-in fill plugin is added. Disable the plugin and every one of these goes.
       </p>
-      <Toolbar charts={false} />
+      <Toolbar charts={false} colors={false} functions={false} />
       <Frame height={200}>
         <Spreadsheet model={model} aria-label="Plugin" />
       </Frame>

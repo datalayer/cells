@@ -5,7 +5,6 @@
  */
 
 import {
-  type CellsModel,
   CellsProvider,
   createCellsModel,
   Spreadsheet,
@@ -14,9 +13,10 @@ import {
   useCommand,
   useSelection,
 } from '@datalayer/cells';
-import { bindRoom, bridgeDocs, LoroBinding, type Room } from '@datalayer/cells/collab';
+import { CollaborationStatus } from '@datalayer/cells/chrome';
+import { bridgeDocs, LoroBinding, type SpreadsheetRoomOptions } from '@datalayer/cells/collab';
 import { LoroDoc } from 'loro-crdt';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Frame } from '../shared';
 import { Button } from '@primer/react';
 
@@ -42,6 +42,8 @@ function Writer({ label }: { label: string }) {
 }
 
 const ROOM = 'cells-example';
+const LEFT = { id: 'example-left', name: 'Left', color: '#0969da' };
+const RIGHT = { id: 'example-right', name: 'Right', color: '#bf3989' };
 
 /** The rooms server named in the page's URL (`#/collaboration?ws=ws://127.0.0.1:1236`), if any. */
 function serverFromUrl(): string {
@@ -51,74 +53,52 @@ function serverFromUrl(): string {
 
 /**
  * Two peers, each with its own model and Loro document (C6): bridged in this
- * page with no server, or both joined to one room on lexical-loro's `ws`
- * server (`node scripts/collab-server.mjs`, then connect to
+ * page with no server, or both joined to one spreadsheet room of
+ * `@datalayer/loro-sync` (`node scripts/collab-server.mjs`, then connect to
  * ws://127.0.0.1:1236; or open the page in two windows). Each peer writes into
- * its own grid; the other sees it.
+ * its own grid; the other sees it, and where the other is.
+ *
+ * In a room, each `<Spreadsheet>` is given its `collaboration` (the room's
+ * address and who the peer is) and does the rest: one websocket, the first
+ * peer seeding the room, the presence on the overlay.
  */
 export default function Collaboration() {
   const left = useCellsModel(() => createCellsModel({ limits: { rows: 1000, cols: 26 } }));
   const right = useCellsModel(() => createCellsModel({ limits: { rows: 1000, cols: 26 } }));
   const [url, setUrl] = useState(serverFromUrl);
-  const [status, setStatus] = useState('bridged in this page');
-  const [generation, setGeneration] = useState(0);
-  const connected = useRef<string | null>(null);
+  /** The server both panes are joined to; none while they are bridged in the page. */
+  const [server, setServer] = useState<string | null>(null);
 
+  // With no server: two documents, each other's peer in this page.
   useEffect(() => {
-    let stopped = false;
-    const disposers: (() => void)[] = [];
-    const bind = (model: CellsModel, doc: LoroDoc, peer: string) => {
-      const binding = new LoroBinding(model, doc, { peer });
-      disposers.push(() => binding.dispose());
-    };
-    const target = connected.current;
-    if (target === null) {
-      const a = new LoroDoc();
-      const b = new LoroDoc();
-      disposers.push(bridgeDocs(a, b));
-      bind(left, a, 'left');
-      bind(right, b, 'right');
-      setStatus('bridged in this page');
-    } else {
-      setStatus(`joining ${target}/${ROOM}…`);
-      const join = async (model: CellsModel, peer: string): Promise<Room> => {
-        const { room, binding, stopPresence } = await bindRoom(model, {
-          url: target,
-          room: ROOM,
-          doc: new LoroDoc(),
-          peer,
-          user: { name: peer, color: peer === 'left' ? '#0969da' : '#bf3989' },
-        });
-        disposers.push(
-          stopPresence,
-          () => binding.dispose(),
-          () => room.leave(),
-        );
-        return room;
-      };
-      join(left, 'left')
-        .then(() => join(right, 'right'))
-        .then(() => {
-          if (!stopped) setStatus(`both panes in ${target}/${ROOM}`);
-        })
-        .catch((error: Error) => {
-          if (!stopped) setStatus(`could not join: ${error.message}`);
-        });
-    }
+    if (server !== null) return;
+    const a = new LoroDoc();
+    const b = new LoroDoc();
+    const stop = bridgeDocs(a, b);
+    const bindings = [
+      new LoroBinding(left, a, { peer: 'left' }),
+      new LoroBinding(right, b, { peer: 'right' }),
+    ];
     return () => {
-      stopped = true;
-      for (const d of disposers.reverse()) d();
+      for (const binding of bindings) binding.dispose();
+      stop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [generation]);
+  }, [server, left, right]);
+
+  const rooms = useMemo((): [SpreadsheetRoomOptions, SpreadsheetRoomOptions] | null => {
+    if (server === null) return null;
+    return [
+      { url: server, id: ROOM, user: LEFT },
+      { url: server, id: ROOM, user: RIGHT },
+    ];
+  }, [server]);
 
   return (
     <>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          connected.current = url.trim() === '' ? null : url.trim();
-          setGeneration((g) => g + 1);
+          setServer(url.trim() === '' ? null : url.trim());
         }}
         style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}
       >
@@ -134,24 +114,38 @@ export default function Collaboration() {
         <Button size="small" type="submit">
           Connect
         </Button>
-        <span role="status">{status}</span>
+        <span role="status">
+          {server === null ? 'bridged in this page' : `both panes in ${server}/spreadsheet/${ROOM}`}
+        </span>
       </form>
       <p>
         Two peers, each with its own model and Loro document. With no server they are bridged in
-        this page; start <code>node scripts/collab-server.mjs</code> and connect to join one room on
-        lexical-loro&apos;s websocket server, or open this page in two windows.
+        this page; start <code>node scripts/collab-server.mjs</code> and connect to join one
+        spreadsheet room of loro-sync, or open this page in two windows.
       </p>
       <div className="panes">
         <CellsProvider model={left}>
           <Writer label="" />
+          <CollaborationStatus />
           <Frame height={260}>
-            <Spreadsheet model={left} aria-label="Left pane" />
+            <Spreadsheet
+              key={server ?? 'bridged'}
+              model={left}
+              aria-label="Left pane"
+              {...(rooms !== null ? { collaboration: rooms[0] } : {})}
+            />
           </Frame>
         </CellsProvider>
         <CellsProvider model={right}>
           <Writer label=" (right)" />
+          <CollaborationStatus />
           <Frame height={260}>
-            <Spreadsheet model={right} aria-label="Right pane" />
+            <Spreadsheet
+              key={server ?? 'bridged'}
+              model={right}
+              aria-label="Right pane"
+              {...(rooms !== null ? { collaboration: rooms[1] } : {})}
+            />
           </Frame>
         </CellsProvider>
       </div>

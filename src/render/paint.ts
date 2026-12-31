@@ -609,6 +609,19 @@ export interface OverlayInput {
   readonly model?: unknown;
 }
 
+/** How much of a remote peer's colour tints the ranges it selected. */
+export const REMOTE_RANGE_ALPHA = 0.12;
+
+/** Black or white, whichever reads on a `#rgb` or `#rrggbb` ground; white on any other colour. */
+export function textOn(color: string): string {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim())?.[1];
+  if (hex === undefined) return '#ffffff';
+  const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  // Perceived brightness (ITU-R BT.601), 0 to 255.
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#000000' : '#ffffff';
+}
+
 /** The selection fill's opacity: themes give opaque colours (Primer's accent-muted), the overlay thins them. */
 export const SELECTION_ALPHA = 0.4;
 
@@ -708,6 +721,13 @@ export function paintOverlay(input: OverlayInput): void {
       ctx.lineWidth = 2;
       for (const zone of peer.zones) {
         const r = zoneRect(pane, zone);
+        // A range is tinted, so it reads as theirs past its outline; a single cell is its outline.
+        if (!theme.forcedColors && (zone.top !== zone.bottom || zone.left !== zone.right)) {
+          ctx.fillStyle = color;
+          ctx.globalAlpha = REMOTE_RANGE_ALPHA;
+          ctx.fillRect(r.x, r.y, r.width, r.height);
+          ctx.globalAlpha = 1;
+        }
         ctx.strokeRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2);
       }
       const at = zoneRect(pane, {
@@ -728,7 +748,7 @@ export function paintOverlay(input: OverlayInput): void {
       const tagY = at.y - h >= pane.y ? at.y - h : at.y + at.height;
       ctx.fillStyle = color;
       ctx.fillRect(at.x, tagY, w, h);
-      ctx.fillStyle = theme.forcedColors ? 'Canvas' : '#ffffff';
+      ctx.fillStyle = theme.forcedColors ? 'Canvas' : textOn(color);
       ctx.textBaseline = 'middle';
       ctx.fillText(label, at.x + 4, tagY + h / 2);
     }

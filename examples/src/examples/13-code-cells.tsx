@@ -38,37 +38,41 @@ import {
 } from 'react';
 import { Frame } from '../shared';
 
-/** Where the code runs: an anonymous Jupyter server on prod1, a Jupyter server on this machine, or the browser's Pyodide. */
-export type KernelTarget = 'jupyter' | 'local' | 'browser';
+/** Where the code runs: the browser's Pyodide, or a Jupyter server on this machine. */
+export type KernelTarget = 'browser' | 'local';
 
-/** The kernels of this page, with what each is; prod1 first, the default. */
+/** The kernels of this page, with what each is; the browser first, the default. */
 export const KERNEL_TARGETS: readonly {
   id: KernelTarget;
   label: string;
   hint: string;
-  /** Shown, not chosen: the browser kernel is off for now. */
-  disabled?: boolean;
 }[] = [
   {
-    id: 'jupyter',
-    label: 'Jupyter (prod1)',
-    hint: 'An anonymous Jupyter server on prod1.datalayer.run, with datalayer_cells: Python reads and writes the sheet live. Sandbox only — no agent, no account.',
+    id: 'browser',
+    label: 'Browser',
+    hint: 'Python in this page (Pyodide through JupyterLite, with numpy): no server, no account. The first run downloads Pyodide, which takes a moment.',
   },
   {
     id: 'local',
     label: 'Jupyter (local)',
     hint: 'A Jupyter server on this machine, http://localhost:8888/api/jupyter-server (`make jupyter-server`), with datalayer_cells installed: Python reads and writes the sheet live.',
   },
-  {
-    id: 'browser',
-    label: 'Browser',
-    hint: 'Python in this page (Pyodide through JupyterLite). Off for now: Pyodide is slow to start.',
-    disabled: true,
-  },
 ];
 
 /** Where the choice is kept between visits. */
 export const KERNEL_TARGET_KEY = 'cells-examples-kernel';
+
+/** The storage key that turns the page's first run off (`off`): the cells then run only when asked. */
+export const AUTO_RUN_KEY = 'cells-examples-code-autorun';
+
+/** Whether the cells run by themselves once the kernel is connected: yes, unless the page was told `off`. */
+export function readAutoRun(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_RUN_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
 
 /** The hostnames of this machine: a page served from one of them reaches its Jupyter server. */
 const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '::1', '[::1]'];
@@ -79,11 +83,10 @@ export const LOCAL_ELSEWHERE_HINT =
 
 /**
  * Whether a kernel can be chosen on a page served from `hostname`: the
- * browser's Pyodide never (off for now), the local server only from this
- * machine (localhost, 127.0.0.1, ::1), prod1 always.
+ * browser's Pyodide always, the local server only from this machine
+ * (localhost, 127.0.0.1, ::1).
  */
 export function targetAvailable(target: KernelTarget, hostname: string): boolean {
-  if (KERNEL_TARGETS.find((t) => t.id === target)?.disabled === true) return false;
   if (target === 'local') return LOCAL_HOSTNAMES.includes(hostname);
   return true;
 }
@@ -91,14 +94,14 @@ export function targetAvailable(target: KernelTarget, hostname: string): boolean
 /** The page's hostname; `localhost` where there is none. */
 const pageHostname = () => (typeof window === 'undefined' ? 'localhost' : window.location.hostname);
 
-/** The kept choice when it can be chosen here, prod1 by default (and for a kept 'local' on a page not on this machine). */
+/** The kept choice when it can be chosen here, the browser by default (and for a kept 'local' on a page not on this machine). */
 export function readKernelTarget(hostname: string = pageHostname()): KernelTarget {
   try {
     const v = window.localStorage.getItem(KERNEL_TARGET_KEY);
     const kept = KERNEL_TARGETS.find((t) => t.id === v);
-    return kept !== undefined && targetAvailable(kept.id, hostname) ? kept.id : 'jupyter';
+    return kept !== undefined && targetAvailable(kept.id, hostname) ? kept.id : 'browser';
   } catch {
-    return 'jupyter';
+    return 'browser';
   }
 }
 
@@ -167,7 +170,6 @@ export function keepCodeCells(model: CellsModel, sheet = 's1'): () => void {
 
 /** The names of the kernel plugins, one per kernel; one is enabled at a time. */
 export const KERNEL_PLUGIN: Record<KernelTarget, string> = {
-  jupyter: '@datalayer/cells-examples-jupyter-prod1',
   local: '@datalayer/cells-examples-jupyter-local',
   browser: '@datalayer/cells-jupyter',
 };
@@ -175,12 +177,9 @@ export const KERNEL_PLUGIN: Record<KernelTarget, string> = {
 /** The kernel providers of the page, one per target. */
 export type KernelProviders = Record<KernelTarget, KernelProvider>;
 
-const PROD1_URL = 'https://prod1.datalayer.run/api/jupyter-server';
-// An anonymous public sandbox (the one the jupyter-react examples use): no agent, no account.
-const PROD1_TOKEN = '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
-// The local server of `make jupyter-server`, as agent-runtimes' examples reach theirs: the same development token.
+// The local server of `make jupyter-server`, as agent-runtimes' examples reach theirs: the development token.
 export const LOCAL_URL = 'http://localhost:8888/api/jupyter-server';
-const LOCAL_TOKEN = PROD1_TOKEN;
+const LOCAL_TOKEN = '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
 
 /** The `./jupyter` entry, fetched once (it carries jupyter-react; JupyterLite and Pyodide come with the first run). */
 const jupyter = () => {
@@ -214,7 +213,7 @@ export function browserKernel(binding?: PageBinding): KernelProvider {
       ]);
       setJupyterServerUrl(window.location.origin);
       setJupyterServerToken('');
-      return liteKernel({ binding }).connect();
+      return liteKernel({ binding, packages: BROWSER_PACKAGES }).connect();
     },
   };
 }
@@ -246,11 +245,6 @@ function serverKernel(
       }).connect();
     },
   };
-}
-
-/** The prod1 kernel: the anonymous server. */
-export function prod1Kernel(binding?: PageBinding): KernelProvider {
-  return serverKernel('prod1', 'Jupyter on prod1 (anonymous)', PROD1_URL, PROD1_TOKEN, binding);
 }
 
 /** The local kernel: the Jupyter server on this machine. */
@@ -304,7 +298,7 @@ export function kernelPlugins(
     ...KERNEL_TARGETS.map((t) =>
       definePlugin({
         name: KERNEL_PLUGIN[t.id],
-        displayName: `Kernel: ${t.label}`,
+        displayName: `Runtime: ${t.label}`,
         description: t.hint,
         octicon: t.id === 'browser' ? 'browser' : 'server',
         contributes: [contribution(CellsKernels, providers[t.id], { id: providers[t.id].id })],
@@ -313,27 +307,51 @@ export function kernelPlugins(
   ];
 }
 
-const SUM = `data = cells["B2:B7"]
-rows = data.values.tolist() if hasattr(data, "values") else data
-sum(r[0] for r in rows)`;
+/** What the page's cells import: loaded while the browser kernel boots. numpy alone, to keep the first run light. */
+export const BROWSER_PACKAGES = ['numpy'] as const;
 
-const TABLE = `data = cells["A1:B7"]
-data["Double"] = data["Units"] * 2
-data`;
+/**
+ * What `cells[...]` hands, as rows (rows in the browser, a DataFrame where pandas is). The range stays written
+ * in the cell itself: the page sends the values of the ranges it reads there.
+ */
+const ROWS = `def rows_of(data):
+    if not hasattr(data, "columns"):
+        return data
+    named = all(isinstance(name, str) for name in data.columns)
+    return ([list(data.columns)] if named else []) + data.values.tolist()
+`;
 
-const PLOT = `import io
-import matplotlib
-matplotlib.use("agg")
-import matplotlib.pyplot as plt
-from IPython.display import Image
-data = cells["A1:B7"]
-fig, ax = plt.subplots(figsize=(4.2, 2.6))
-ax.bar(data["Month"], data["Units"], color="#0969da")
-ax.set_title("Units by month")
-buf = io.BytesIO()
-fig.savefig(buf, format="png", dpi=80, bbox_inches="tight")
-plt.close(fig)
-Image(buf.getvalue())`;
+const SUM = `import numpy as np
+${ROWS}
+np.array(rows_of(cells["B2:B7"])).sum()`;
+
+const TABLE = `import numpy as np
+from IPython.display import HTML
+${ROWS}
+head, *body = rows_of(cells["A1:B7"])
+double = np.array([row[1] for row in body]) * 2
+cell = lambda tag, value: f"<{tag} style='padding:2px 10px;text-align:right'>{value}</{tag}>"
+HTML("<table><tr>" + "".join(cell("th", h) for h in [*head, "Double"]) + "</tr>" + "".join(
+    "<tr>" + "".join(cell("td", v) for v in [*row, int(d)]) + "</tr>" for row, d in zip(body, double)
+) + "</table>")`;
+
+const PLOT = `import numpy as np
+from IPython.display import SVG
+${ROWS}
+head, *body = rows_of(cells["A1:B7"])
+units = np.array([row[1] for row in body], dtype=float)
+heights = np.round(units / units.max() * 120, 1)
+bars = "".join(
+    f"<rect x='{20 + i * 44}' y='{150 - h}' width='32' height='{h}' fill='#0969da'/>"
+    f"<text x='{36 + i * 44}' y='166' font-size='11' text-anchor='middle'>{row[0]}</text>"
+    f"<text x='{36 + i * 44}' y='{145 - h}' font-size='10' text-anchor='middle'>{int(u)}</text>"
+    for i, (row, u, h) in enumerate(zip(body, units, heights))
+)
+SVG(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='176' font-family='sans-serif'>"
+    "<text x='150' y='14' font-size='12' text-anchor='middle' font-weight='bold'>Units by month</text>"
+    f"{bars}</svg>"
+)`;
 
 /** The page's grid: a small table, a code cell summing it (C2), one plotting it beside the cells (C4); bound to its document, the kernels bound to it. */
 export function codeCellsModel(
@@ -349,13 +367,10 @@ export function codeCellsModel(
   const reactor = buildCellsReactor(
     kernelPlugins(
       providers ?? {
-        jupyter: lazyProvider('prod1', 'Jupyter on prod1 (anonymous)', () =>
-          prod1Kernel(later.binding),
-        ),
-        local: lazyProvider('local', 'Jupyter on this machine', () => localKernel(later.binding)),
         browser: lazyProvider('lite', 'Python in the browser (Pyodide)', () =>
           browserKernel(later.binding),
         ),
+        local: lazyProvider('local', 'Jupyter on this machine', () => localKernel(later.binding)),
       },
       renderer,
     ),
@@ -456,9 +471,9 @@ function Status({ model }: { model: CellsModel }) {
  * kernel, its result is a value the formulas read, and its rich outputs (a
  * figure) show in a frame beside the cells, drawn by jupyter-react's
  * `Output`. F4 opens the source in jupyter-react's `Cell`, on the same
- * kernel. The kernel is an anonymous Jupyter server on prod1 (the default),
- * a Jupyter server on this machine with `datalayer_cells` (the live sheet),
- * or the browser's Pyodide (off for now); the choice is kept between visits.
+ * kernel. The kernel is the browser's Pyodide (the default), or a Jupyter
+ * server on this machine with `datalayer_cells` (the live sheet); the choice
+ * is kept between visits.
  */
 export default function CodeCells(props: {
   readonly providers?: KernelProviders;
@@ -477,6 +492,22 @@ export default function CodeCells(props: {
     } catch {
       // A private window: the choice lasts the visit.
     }
+    // The kernel starts with the page, and again when another is chosen, and the cells run on it at once:
+    // what an earlier visit kept is shown untrusted (its plot and table as text) until the cells run here.
+    let live = true;
+    setMessage('');
+    codeRunner(model)
+      .connect()
+      .then(() => {
+        if (live && readAutoRun())
+          return model.reactor.executeCommand('cells.code.runAll', { model });
+      })
+      .catch((error: Error) => {
+        if (live) setMessage(error.message);
+      });
+    return () => {
+      live = false;
+    };
   }, [model, target]);
   const run = useCallback(
     (id: string) => {
@@ -502,7 +533,7 @@ export default function CodeCells(props: {
         that write what each other read run once per edit, then wait, stale, for you.
       </p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span id="kernel-label">Kernel:</span>
+        <span id="kernel-label">Runtime:</span>
         <SegmentedControl aria-labelledby="kernel-label" size="small">
           {KERNEL_TARGETS.map((t) => (
             <SegmentedControl.Button

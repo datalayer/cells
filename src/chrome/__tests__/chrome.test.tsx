@@ -113,7 +113,8 @@ describe('the toolbar', () => {
       'charts',
     ]);
     // Every button is named: an icon alone says nothing to a screen reader.
-    for (const button of bar.querySelectorAll('button')) expect(nameOf(button) || button.textContent).not.toBe('');
+    for (const button of bar.querySelectorAll('button'))
+      expect(nameOf(button) || button.textContent).not.toBe('');
     const bold = bar.querySelector('[data-command="cells.bold"]') as HTMLButtonElement;
     expect(nameOf(bold)).toMatch(/^Bold \(/);
     expect(bold.getAttribute('aria-pressed')).toBe('false');
@@ -342,5 +343,61 @@ describe('the formula bar, its buttons', () => {
     act(() => cancel().click());
     await flush();
     expect(m.toRows({ top: 0, left: 0, bottom: 0, right: 0 })).toEqual([[12]]);
+  });
+});
+
+describe('the toolbar, in a room', () => {
+  const ROOM = { status: 'connected', synced: true, readOnly: false } as const;
+  const peer = (id: string, user: string, name: string, row: number, self = false) => ({
+    id,
+    user: { id: user, name, color: '#8250df' },
+    sheet: 's1',
+    zones: [{ top: row, left: 1, bottom: row, right: 1 }],
+    active: { row, col: 1 },
+    focused: true,
+    self,
+  });
+
+  it('shows nobody for a local spreadsheet, then one avatar per person, and goes to theirs on a click', () => {
+    const m = model();
+    const div = render(m, <Toolbar />);
+    expect(div.querySelector('[data-cells-collaboration]')).toBeNull();
+    act(() => m.setCollaboration(ROOM));
+    expect(div.querySelector('[data-cells-collaboration]')).not.toBeNull();
+    expect(div.querySelectorAll('[data-collaborator]').length).toBe(0);
+    // Two tabs of Grace are one collaborator; this user's other tab is not one.
+    act(() =>
+      m.setRemotePresence([
+        peer('p1', 'u-grace', 'Grace', 7),
+        peer('p2', 'u-grace', 'Grace', 9),
+        peer('p3', 'u-me', 'Me', 3, true),
+      ]),
+    );
+    const shown = [...div.querySelectorAll('[data-collaborator]')];
+    expect(shown.map((el) => el.getAttribute('data-collaborator'))).toEqual(['u-grace']);
+    const button = shown[0].matches('button') ? shown[0] : shown[0].querySelector('button')!;
+    expect(nameOf(button)).toContain('Grace');
+    expect(nameOf(button)).toContain('Sheet1!B8');
+    const revealed: unknown[] = [];
+    m.subscribeReveal((cell) => revealed.push(cell));
+    act(() => (button as HTMLButtonElement).click());
+    expect(revealed).toEqual([{ sheet: 's1', row: 7, col: 1 }]);
+    expect(m.selection.active).toEqual({ row: 7, col: 1 });
+  });
+
+  it('says a view-only room is one, and why nothing can be typed', () => {
+    const m = model();
+    const div = render(m, <Toolbar />);
+    act(() => m.setCollaboration({ ...ROOM, readOnly: true }));
+    expect(m.readOnly).toBe(true);
+    const notice = div.querySelector('[data-cells-collaboration-notice]')!;
+    expect(notice.getAttribute('data-cells-collaboration-notice')).toBe('view');
+    expect(notice.textContent).toBe('View only: you can read this spreadsheet, not change it.');
+    expect(
+      m.dispatch({ type: 'SET_CELLS', sheet: 's1', at: { row: 0, col: 0 }, cells: [[9]] }).ok,
+    ).toBe(false);
+    act(() => m.setCollaboration(ROOM));
+    expect(m.readOnly).toBe(false);
+    expect(div.querySelector('[data-cells-collaboration-notice]')).toBeNull();
   });
 });

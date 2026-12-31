@@ -17,5 +17,21 @@
 export { FormulaBar, type FormulaBarProps } from './FormulaBar.js';
 export { SheetTabs, type SheetTabsProps } from './SheetTabs.js';
 export { Toolbar, type ToolbarProps } from './Toolbar.js';
+export { CollaborationStatus, type CollaborationStatusProps } from './CollaborationStatus.js';
+export {
+  CollaborationSelfContext,
+  SplitView,
+  SplitViewToggle,
+  type SplitViewProps,
+  type SplitViewToggleProps,
+} from './SplitView.js';
+export {
+  SPLIT_VIEW_ID_SUFFIX,
+  isSplitView,
+  splitViewOffer,
+  splitViewUser,
+  type SplitViewOffer,
+  type SplitViewUser,
+} from './splitViewState.js';
 export { ChartPanel, type ChartPanelProps, chartTypeChoices } from './ChartPanel.js';
 export { ChartTypePicker, type ChartTypePickerProps } from './ChartTypePicker.js';

@@ -12,7 +12,7 @@ clean: ## remove build outputs
 	npm run clean
 
 build-lib: ## build the TypeScript package into lib/
-	npm run build
+	npm run build:lib
 
 build: build-lib build-app ## build the package and the interface (as docs and decks do)
 
@@ -43,14 +43,14 @@ start: examples ## start the examples (the same as make examples)
 examples: ## start the examples on http://127.0.0.1:3077 (installs nothing; Ctrl+C stops)
 	npm run examples
 
-jupyter-server: ## a local Jupyter server for the Code cells example's "Jupyter (local)" kernel (needs `pip install -e ".[live]"` here)
+jupyter-server: ## a local Jupyter server for the Code cells example's "Jupyter (local)" kernel (needs `pip install -e "."` here)
 	jupyter server --config=dev/jupyter_server_config.py
 
 .PHONY: build-lib build build-app dev-app
-build-app: ## build the interface of `datalayer cells serve` (and pdf, collage) into app/dist
+build-app: ## build the interface of `datalayer cells server` (and pdf, collage) into app/dist
 	npm run build:app
 
-dev-app: ## the interface on :3078 against a `datalayer cells serve --no-ui` on :8798
+dev-app: ## the interface on :3078 against a `datalayer cells server --no-ui` on :8798
 	npm run dev:app
 
 .PHONY: build-examples deploy-examples

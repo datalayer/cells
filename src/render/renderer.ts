@@ -468,6 +468,8 @@ export function rowsChanged(
 ): { top: number; bottom: number } | 'none' | 'all' {
   if (
     tx.origin === 'load' ||
+    // A room's document projected into the model: the whole workbook, with no patch to say which rows.
+    tx.origin === 'remote' ||
     tx.origin === 'plugins' ||
     tx.origin === 'async' ||
     tx.origin === 'source' ||

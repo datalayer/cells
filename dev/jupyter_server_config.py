@@ -7,7 +7,7 @@
 The example's *Jupyter (local)* kernel reaches it at
 http://localhost:8888/api/jupyter-server with the development token, as
 agent-runtimes' examples reach theirs. Its kernels import `datalayer_cells`
-(install it in this environment, `pip install -e ".[live]"`), so Python reads
+(install it in this environment, `pip install -e "."`), so Python reads
 and writes the page's sheet live over the `datalayer.cells` comm.
 
 A development server only: a fixed, public token and any origin.

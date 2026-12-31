@@ -8,7 +8,7 @@
  * The sheet tabs: one tab per sheet (a tab list; the arrow keys move between
  * them and show the sheet), a button to add a sheet, and a menu to rename,
  * move and delete the sheet shown (the tab list holds tabs only). Double-click or F2 renames in place; a refused
- * name is said beside the tab.
+ * name is said beside the tab. On a read-only workbook the tabs only show the sheets.
  *
  * @module chrome/SheetTabs
  */
@@ -16,7 +16,7 @@
 import { KebabHorizontalIcon, PlusIcon } from '@primer/octicons-react';
 import { ActionList, ActionMenu, IconButton, TextInput } from '@primer/react';
 import { type KeyboardEvent, useRef, useState } from 'react';
-import { useSheets } from '../react/hooks.js';
+import { useCells, useSheets } from '../react/hooks.js';
 
 /** The props of `<SheetTabs>`. */
 export interface SheetTabsProps {
@@ -26,6 +26,7 @@ export interface SheetTabsProps {
 /** The sheet tabs: show, add, rename, move and delete sheets from the keyboard or the pointer. */
 export function SheetTabs(props: SheetTabsProps) {
   const { sheets, active, add, rename, move, remove, activate } = useSheets();
+  const { readOnly } = useCells();
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState('');
   const tabs = useRef(new Map<string, HTMLButtonElement | null>());
@@ -55,7 +56,7 @@ export function SheetTabs(props: SheetTabsProps) {
       e.preventDefault();
       activate(sheets[to].id);
       tabs.current.get(sheets[to].id)?.focus();
-    } else if (e.key === 'F2') {
+    } else if (e.key === 'F2' && !readOnly) {
       e.preventDefault();
       setRenaming({ id: sheets[index].id, name: sheets[index].name });
     }
@@ -86,7 +87,7 @@ export function SheetTabs(props: SheetTabsProps) {
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => activate(s.id)}
-              onDoubleClick={() => setRenaming({ id: s.id, name: s.name })}
+              onDoubleClick={() => !readOnly && setRenaming({ id: s.id, name: s.name })}
               onKeyDown={(e) => onKeyDown(e, i)}
               style={{
                 padding: '2px 10px',
@@ -129,17 +130,19 @@ export function SheetTabs(props: SheetTabsProps) {
           }}
         />
       )}
-      <IconButton
-        icon={PlusIcon}
-        aria-label="Add a sheet"
-        size="small"
-        variant="invisible"
-        onClick={() => {
-          const r = add();
-          if (!r.ok) setError(r.refusals.map((x) => x.message).join(' '));
-        }}
-      />
-      {current !== undefined && (
+      {!readOnly && (
+        <IconButton
+          icon={PlusIcon}
+          aria-label="Add a sheet"
+          size="small"
+          variant="invisible"
+          onClick={() => {
+            const r = add();
+            if (!r.ok) setError(r.refusals.map((x) => x.message).join(' '));
+          }}
+        />
+      )}
+      {current !== undefined && !readOnly && (
         <ActionMenu>
           <ActionMenu.Anchor>
             <IconButton

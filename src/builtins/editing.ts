@@ -314,7 +314,8 @@ const formatAs =
 export function styleSelection(m: CellsModel, label: string, style: Style): CommandResult {
   const sel = m.selection;
   return m.transact(label, () => {
-    for (const zone of sel.zones) check(m.dispatch({ type: 'SET_STYLE', sheet: sel.sheet, zone, style }));
+    for (const zone of sel.zones)
+      check(m.dispatch({ type: 'SET_STYLE', sheet: sel.sheet, zone, style }));
     return { ok: true } as const;
   });
 }

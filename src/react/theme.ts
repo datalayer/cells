@@ -61,6 +61,38 @@ export const PRIMER_CHART_COLOR_VARIABLES: readonly `--${string}`[] = [
   '--data-teal-color-emphasis',
 ];
 
+/** What is painted under everything else: opaque, whatever the theme. */
+const SURFACES = ['background', 'headerBackground', 'chartBackground'] as const;
+
+/** A colour's red, green, blue and alpha, from `#…` or `rgb[a](…)`; none for another notation. */
+function channels(color: string): readonly [number, number, number, number] | undefined {
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(color)?.[1];
+  if (hex !== undefined) {
+    const full = hex.length < 6 ? [...hex].map((c) => c + c).join('') : hex;
+    const at = (i: number) => Number.parseInt(full.slice(i, i + 2), 16);
+    return [at(0), at(2), at(4), full.length === 8 ? at(6) / 255 : 1];
+  }
+  const parts = /^rgba?\(([^)]+)\)$/i
+    .exec(color)?.[1]
+    .split(/[\s,/]+/)
+    .filter(Boolean);
+  if (parts === undefined || parts.length < 3) return undefined;
+  const [r, g, b] = parts.map(Number);
+  const alpha = parts[3] ?? '1';
+  const a = alpha.endsWith('%') ? Number.parseFloat(alpha) / 100 : Number(alpha);
+  return [r, g, b, a].some(Number.isNaN) ? undefined : [r, g, b, a];
+}
+
+/** A colour as it shows over an opaque one: itself when it is opaque already. */
+export function flattened(color: string, under: string): string {
+  const top = channels(color);
+  if (top === undefined || top[3] >= 1) return color;
+  const below = channels(under);
+  if (below === undefined) return under;
+  const mixed = [0, 1, 2].map((i) => Math.round(top[i] * top[3] + below[i] * (1 - top[3])));
+  return `rgb(${mixed.join(', ')})`;
+}
+
 /** A theme from variables, over Primer's light or dark defaults for what is not set. */
 export function themeFromVariables(
   read: (name: `--${string}`) => string | undefined,
@@ -72,6 +104,10 @@ export function themeFromVariables(
     const value = read(variable!)?.trim();
     if (value) out[field] = value;
   }
+  // A canvas is repainted over itself: through a translucent surface (a glass
+  // theme's panels), the value a cell held would be read behind its new one.
+  const under = read('--overlay-bgColor')?.trim() || base.background;
+  for (const field of SURFACES) out[field] = flattened(out[field] as string, under);
   out.chartColors = PRIMER_CHART_COLOR_VARIABLES.map(
     (variable, i) => read(variable)?.trim() || base.chartColors[i],
   );

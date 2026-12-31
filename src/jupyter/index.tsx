@@ -87,7 +87,7 @@ export function jupyterKernel(kernel: Kernel, binding?: CellsBinding): JupyterCe
     if (binding === undefined || comm !== undefined) return;
     await kernel.ready;
     const connection = kernel.connection;
-    if (connection === null) throw new Error('The kernel is not connected.');
+    if (connection === null) throw new Error('The runtime is not connected.');
     // `datalayer_cells` registers the comm's target when imported: import it
     // first, quietly (an ImportError where it is not installed says nothing),
     // or the kernel would close the comm as an unknown target.
@@ -105,7 +105,7 @@ export function jupyterKernel(kernel: Kernel, binding?: CellsBinding): JupyterCe
     async execute(code: string) {
       await bound();
       const executor = kernel.execute(code, { storeHistory: false });
-      if (executor === undefined) throw new Error('The kernel is not connected.');
+      if (executor === undefined) throw new Error('The runtime is not connected.');
       // jupyter-react rejects `done` with a string on an error reply
       // (`ename: evalue\ntraceback…`, or 'Execution aborted.'): an exception in
       // the code is the run's outcome, its error output, not a kernel failure.
@@ -156,6 +156,11 @@ export interface JupyterKernelOptions {
   readonly kernelName?: string;
   /** The page's workbook, bound to the kernel over the `datalayer.cells` comm on the first run. */
   readonly binding?: CellsBinding;
+  /**
+   * The browser kernel only: the packages of the Pyodide distribution (`numpy`…) loaded while it
+   * boots, so a cell imports them at once. The first browser kernel of the page decides them.
+   */
+  readonly packages?: readonly string[];
 }
 
 /** Publish a service manager to jupyter-react's store, so its components (an `Output` with no kernel) adopt it instead of building one. */
@@ -193,9 +198,11 @@ export function serviceManagerKernel(
 
 let lite: Promise<ServiceManager.IManager> | undefined;
 
-/** The browser's JupyterLite service manager, made once (Pyodide is megabytes: it loads on the first run). */
-export function liteServiceManager(): Promise<ServiceManager.IManager> {
-  lite ??= createLiteServiceManager(true).catch((error: unknown) => {
+/** The browser's JupyterLite service manager, made once (Pyodide is megabytes: it loads on the first run), with the packages its kernel loads at boot. */
+export function liteServiceManager(
+  packages: readonly string[] = [],
+): Promise<ServiceManager.IManager> {
+  lite ??= createLiteServiceManager(true, { packages }).catch((error: unknown) => {
     lite = undefined;
     throw error;
   });
@@ -204,7 +211,7 @@ export function liteServiceManager(): Promise<ServiceManager.IManager> {
 
 /** The browser's Python (Pyodide through JupyterLite): no server, no account. Loaded on the first run. */
 export function liteKernel(options: JupyterKernelOptions = {}): KernelProvider {
-  return serviceManagerKernel(liteServiceManager, {
+  return serviceManagerKernel(() => liteServiceManager(options.packages), {
     id: options.id ?? 'lite',
     label: options.label ?? 'Python in the browser (Pyodide)',
     kernelName: options.kernelName ?? 'python',
@@ -270,7 +277,7 @@ export function useEditorKernel(model: CellsModel): EditorKernelState {
           s.kind === 'connecting'
             ? {
                 kind: 'failed',
-                message: `The kernel is not connected after ${KERNEL_CONNECT_TIMEOUT_MS / 1000} s (the browser kernel downloads Pyodide on its first run); the cell can be edited meanwhile.`,
+                message: `The runtime is not connected after ${KERNEL_CONNECT_TIMEOUT_MS / 1000} s (the browser runtime downloads Pyodide on its first run); the cell can be edited meanwhile.`,
               }
             : s,
         );
@@ -284,7 +291,7 @@ export function useEditorKernel(model: CellsModel): EditorKernelState {
         else
           setState({
             kind: 'failed',
-            message: 'The kernel is not a Jupyter kernel: the cell is edited here and run on it.',
+            message: 'The runtime is not a Jupyter kernel: the cell is edited here and run on it.',
           });
       })
       .catch((error: Error) => {
@@ -393,7 +400,7 @@ export function CodeCellEditor({
             style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--jp-ui-font-color1)' }}
             data-cells-code-editor-kernel={kernel.kind}
           >
-            {kernel.kind === 'connecting' ? 'Connecting the kernel…' : kernel.message}
+            {kernel.kind === 'connecting' ? 'Connecting the runtime…' : kernel.message}
           </p>
         )}
         {connected ? (

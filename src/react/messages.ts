@@ -11,7 +11,7 @@
  * @module react/messages
  */
 
-import type { Transaction } from '../core/model.js';
+import type { CollaborationState, Transaction } from '../core/model.js';
 import { toA1, zoneToA1 } from '../core/zone.js';
 
 import type { CoreCommand } from '../core/commands.js';
@@ -60,6 +60,35 @@ export const MESSAGES: Messages = {
   RESIZE_CHART: () => 'Resized the chart',
   DELETE_CHART: () => 'Deleted the chart',
 };
+
+/** What a model in a room says of it: why nothing can be typed, or that it is offline. */
+export interface CollaborationNotice {
+  readonly text: string;
+  /** `waiting`: it will pass; `view`: this peer may only read; `error`: the room stopped. */
+  readonly tone: 'waiting' | 'view' | 'offline' | 'error';
+}
+
+/** The sentence a typed key gets on a read-only spreadsheet. */
+export const READ_ONLY_SENTENCE = 'This spreadsheet is read-only: nothing was changed.';
+
+/** What to say of a model's room, or `null` when there is nothing to say (no room, or all is well). */
+export function collaborationNotice(state: CollaborationState | null): CollaborationNotice | null {
+  if (state === null) return null;
+  if (state.status === 'closed')
+    return {
+      text: state.error ?? 'The room closed: reload to join it again.',
+      tone: 'error',
+    };
+  if (!state.synced && state.readOnly)
+    return state.status === 'disconnected'
+      ? { text: 'Offline: waiting for the room.', tone: 'offline' }
+      : { text: 'Joining the room…', tone: 'waiting' };
+  if (state.readOnly)
+    return { text: 'View only: you can read this spreadsheet, not change it.', tone: 'view' };
+  if (state.status !== 'connected')
+    return { text: 'Offline: your changes are sent when the room is back.', tone: 'offline' };
+  return null;
+}
 
 /** The sentence for a transaction; a plugin's command without a message says its label. */
 export function announce(tx: Transaction, messages: Messages = MESSAGES): string {

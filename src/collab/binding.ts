@@ -29,7 +29,7 @@ import type { CellsSheet, CellsWorkbook, JsonValue } from '../core/format.js';
 import type { CellsModel, Transaction } from '../core/model.js';
 import type { SelectionState } from '../core/selection.js';
 
-/** A selection in id form, as the awareness carries it. */
+/** A selection in id form, as a room's presence carries it: the same cells for every peer, whatever rows and columns moved meanwhile. */
 export interface PresenceIds {
   readonly sheet: string;
   /** Each zone's corners: [rowId, colId, rowId, colId]. */
@@ -58,6 +58,18 @@ const EMPTY_SHEET = 'empty';
 
 /** The origin of the binding's own commits: what it does not project back. */
 const LOCAL = 'cells-local';
+
+/**
+ * The origin of the binding's repairs (a sheet listed twice by two peers seeding at once): not
+ * projected back and, as every `sync-` commit (a room's `meta`), never undone.
+ */
+const REPAIR = 'sync-cells';
+
+/** The origins no undo reaches: a room's own writes and the binding's repairs. */
+const NOT_UNDONE = ['sync-'];
+
+/** The root map every room has (`{kind, schema}`), written by the room: not the workbook's. */
+const META = 'meta';
 
 interface StoredCell {
   v?: JsonValue;
@@ -89,6 +101,11 @@ const ID_FORM = /⟦(\$?)([^|⟧]*)\|(\$?)([^⟧]*)⟧/g;
 export interface BindingOptions {
   /** This peer's name in the ids it makes (`p<peer>-<n>`): unique among the peers of a document. */
   readonly peer: string;
+  /**
+   * Whether an empty document is filled with the model's workbook (the default). `false` for a
+   * peer that may only view its room: it shows the empty sheet until a peer that may write seeds.
+   */
+  readonly seed?: boolean;
 }
 
 /** A model bound to a Loro document (§3.9): local patches written on ids, remote changes projected into the model, undo per peer. */
@@ -107,15 +124,41 @@ export class LoroBinding {
     this.#peer = options.peer;
     // Sheets this peer adds get ids no other peer makes.
     model.workbook.sheetIdPrefix = `p${options.peer}-s`;
-    if (this.#sheetsList().length === 0) this.#seed();
-    else this.#project();
-    this.#undo = new UndoManager(doc, { mergeInterval: 0 });
+    if (this.#sheetsList().length === 0 && options.seed !== false) this.#seed();
+    else {
+      if (!model.readOnly) this.#dedupeSheets();
+      this.#project();
+    }
+    this.#undo = new UndoManager(doc, { mergeInterval: 0, excludeOriginPrefixes: NOT_UNDONE });
     this.#unsubscribe.push(model.subscribe((tx) => this.#local(tx)));
+    const meta = doc.getMap(META).id;
     this.#unsubscribe.push(
       doc.subscribe((event) => {
-        if (event.origin !== LOCAL) this.#project();
+        if (event.origin === LOCAL || event.origin === REPAIR) return;
+        // A room writing its `meta` changes nothing of the workbook.
+        if (event.events.every((e) => e.target === meta)) return;
+        if (!this.model.readOnly) this.#dedupeSheets();
+        this.#project();
       }),
     );
+  }
+
+  /**
+   * Fill the document with the model's workbook if it holds no sheet: what the constructor does,
+   * for a peer that could only view an empty room and may now write. `true` when it seeded.
+   */
+  seedIfEmpty(): boolean {
+    if (this.#sheetsList().length > 0 || this.model.readOnly) return false;
+    this.#seed();
+    return true;
+  }
+
+  get canUndo(): boolean {
+    return this.#undo.canUndo();
+  }
+
+  get canRedo(): boolean {
+    return this.#undo.canRedo();
   }
 
   /** Undo this peer's last change (and only its own). */
@@ -308,7 +351,28 @@ export class LoroBinding {
 
   // ------------------------------------------------------------ local to Loro
 
-  /** The whole model into an empty document. */
+  /**
+   * A sheet id listed more than once keeps its first entry. Two peers that find a room empty in
+   * the same instant both seed it: the sheets' maps are keyed by fixed names and merge into one,
+   * the list ends up with each id twice. Every peer drops the same later entries, so the repair
+   * converges too; readers already count such an id once.
+   */
+  #dedupeSheets(): void {
+    const list = this.#sheetsList();
+    const ids = list.toJSON() as string[];
+    const seen = new Set<string>();
+    const extra: number[] = [];
+    ids.forEach((id, i) => (seen.has(id) ? extra.push(i) : seen.add(id)));
+    if (extra.length === 0) return;
+    for (const i of extra.reverse()) list.delete(i, 1);
+    this.doc.commit({ origin: REPAIR });
+  }
+
+  /**
+   * The whole model into an empty document. Idempotent across peers: the model's own sheet ids,
+   * root containers of fixed names, cells under the implicit ids of their positions, so two
+   * peers seeding the same workbook at once write the same thing (and `#dedupeSheets` the list).
+   */
   #seed(): void {
     const json = this.model.toJSON();
     const list = this.#sheetsList();

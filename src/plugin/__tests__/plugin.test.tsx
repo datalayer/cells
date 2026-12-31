@@ -130,8 +130,8 @@ describe('the Reactor shell plugin', () => {
 
   it('the grids it opens share the shell platform: a plugin installed in the shell adds a function to each', async () => {
     const platform = shell();
-    const a = (await platform.executeCommand(CELLS_COMMANDS.create)) as { id: string };
-    const b = (await platform.executeCommand(CELLS_COMMANDS.create)) as { id: string };
+    const a = (await platform.executeCommand(CELLS_COMMANDS.create, {})) as { id: string };
+    const b = (await platform.executeCommand(CELLS_COMMANDS.create, {})) as { id: string };
     for (const { id } of [a, b]) {
       const model = workbookModel(id, platform);
       expect(model.reactor).toBe(platform);

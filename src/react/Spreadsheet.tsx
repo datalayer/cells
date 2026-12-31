@@ -87,10 +87,9 @@ import {
   toggleAnchors,
 } from '../formula/editing.js';
 import { CellsProvider, useCellsEditor } from './hooks.js';
-import { announce, type Messages } from './messages.js';
+import type { Collaboration, RoomBinding } from '../collab/room.js';
+import { announce, collaborationNotice, type Messages, READ_ONLY_SENTENCE } from './messages.js';
 import { autoTheme, type ColorMode, variantTheme } from './theme.js';
-import { SCROLLBAR_CLASS } from '@datalayer/primer-addons/lib/components/scroll-area/scrollbar';
-import { ScrollbarStyles } from '@datalayer/primer-addons/lib/components/scroll-area/ScrollbarStyles';
 
 /** What the imperative handle offers (`ref` on `<Spreadsheet>`). */
 export interface CellsHandle {
@@ -131,6 +130,16 @@ export interface SpreadsheetProps {
   readonly reactor?: ReactorPlatform;
   /** Uncontrolled: refuse every command. */
   readonly readOnly?: boolean;
+  /**
+   * Collaboration (§3.9): a spreadsheet room of `@datalayer/loro-sync` the host joined and
+   * owns, or the options to join one (`{url, id, token, user}`: the room is at
+   * `<url>/spreadsheet/<id>?token=`) for as long as the component is mounted. Without it the
+   * spreadsheet is local. The room's content replaces the model's once synced (an empty
+   * room is seeded with it); a room that only lets this peer view makes the grid read-only.
+   * `url` and `id` (or the room) are what the component joins again for; `token` and `user`
+   * are read when it joins. Needs `loro-crdt` and `@datalayer/loro-sync`, loaded when first used.
+   */
+  readonly collaboration?: Collaboration;
   /** The sheet shown, by id; with `onSheetChange`, controlled. */
   readonly sheet?: string;
   readonly onSheetChange?: (sheet: string) => void;
@@ -358,6 +367,12 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
     /** The scrollbars' thickness, CSS px: 0 with overlay scrollbars. */
     const [gutter, setGutter] = useState({ right: 0, bottom: 0 });
     const [announcement, setAnnouncement] = useState('');
+    /** How the model stands with its room: the grid's notice reads it. */
+    const roomState = useSyncExternalStore(
+      useCallback((notify: () => void) => model.subscribeCollaboration(() => notify()), [model]),
+      () => model.collaboration,
+      () => model.collaboration,
+    );
     const [, setRevision] = useState(0);
     /** The viewport the accessibility mirror reads: the renderer's, once a scroll settles. */
     const [mirrorViewport, setMirrorViewport] = useState<Viewport | null>(null);
@@ -370,6 +385,50 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
     );
     const props_ = useRef(props);
     props_.current = props;
+
+    // ------------------------------------------------------------ the room
+    const roomBinding = useRef<RoomBinding | null>(null);
+    const [roomFailure, setRoomFailure] = useState<Error | null>(null);
+    if (roomFailure !== null) throw roomFailure;
+    const collaboration = props.collaboration;
+    const joinedRoom =
+      collaboration !== undefined && 'presence' in collaboration ? collaboration : null;
+    const roomAddress =
+      collaboration !== undefined && joinedRoom === null
+        ? `${(collaboration as { url: string }).url}\n${collaboration.id}`
+        : '';
+    useEffect(() => {
+      const wanted = props_.current.collaboration;
+      if (wanted === undefined) return;
+      let left = false;
+      let bound: RoomBinding | null = null;
+      // The collaboration module (loro-crdt, loro-sync) is loaded for a spreadsheet in a room only.
+      import('../collab/room.js').then(
+        ({ bindRoom }) => {
+          if (left) return;
+          try {
+            bound = bindRoom(model, wanted);
+          } catch (error) {
+            setRoomFailure(error as Error);
+            return;
+          }
+          const holder = rootRef.current?.parentElement;
+          bound.setFocused(holder?.contains(document.activeElement) === true);
+          roomBinding.current = bound;
+        },
+        (error: Error) =>
+          setRoomFailure(
+            new Error(
+              `collaboration needs loro-crdt and @datalayer/loro-sync, which could not be loaded: ${error.message}`,
+            ),
+          ),
+      );
+      return () => {
+        left = true;
+        bound?.dispose();
+        roomBinding.current = null;
+      };
+    }, [model, joinedRoom, roomAddress]);
 
     const sheetId = props.sheet ?? model.selection.sheet;
 
@@ -565,7 +624,12 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
     useEffect(() => {
       const a = model.subscribe((tx) => {
         setRevision((n) => n + 1);
-        setAnnouncement(announce(tx, props_.current.messages));
+        // A room changing what this peer may do says so; any other change says what it did.
+        setAnnouncement(
+          tx.label === 'access'
+            ? (collaborationNotice(model.collaboration)?.text ?? '')
+            : announce(tx, props_.current.messages),
+        );
         props_.current.onChange?.(tx);
         syncView();
       });
@@ -920,6 +984,10 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
         }
         // Typing over a cell replaces it; an IME's first key opens the editor empty.
         const mod = e.ctrlKey || e.metaKey;
+        // A read-only grid says why the key did nothing.
+        if (model.readOnly && !mod && !e.altKey && e.key.length === 1) {
+          setAnnouncement(collaborationNotice(model.collaboration)?.text ?? READ_ONLY_SENTENCE);
+        }
         if (!model.readOnly && !mod && !e.altKey && (e.key.length === 1 || e.key === 'Process')) {
           e.preventDefault();
           const active = model.selection.active;
@@ -1477,6 +1545,12 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
       [model, pointToCell],
     );
 
+    // A cell to show (a collaborator's, picked in the toolbar): the selection moved there, the grid follows.
+    useEffect(
+      () => model.subscribeReveal((cell) => scrollToCell(cell.row, cell.col)),
+      [model, scrollToCell],
+    );
+
     // ------------------------------------------------------------ handle
     useImperativeHandle(
       ref,
@@ -1533,6 +1607,7 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
     const rendered = useRef({ sheet: sheet.id, chart: selectedChart });
     rendered.current = { sheet: sheet.id, chart: selectedChart };
     const main = viewport?.panes.find((p) => p.name === 'main');
+    const roomNotice = collaborationNotice(roomState);
 
     return (
       <CellsProvider model={model}>
@@ -1540,6 +1615,11 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
           className={props.className}
           style={{ position: 'relative', width: '100%', height: '100%', ...props.style }}
           data-cells=""
+          onFocus={() => roomBinding.current?.setFocused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+              roomBinding.current?.setFocused(false);
+          }}
         >
           <div
             ref={rootRef}
@@ -1599,14 +1679,13 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
                 pointerEvents: 'none',
               }}
             />
-            {/* The scroller, after the canvases so its scrollbars paint over them: primer-addons'
-                discreet scrollbars, in the cells theme's colours (its track the headers'). */}
-            <ScrollbarStyles />
+            {/* The scroller, after the canvases so its scrollbars paint over them. It draws no
+                scrollbar style of its own: a host that styles scrollbars (primer-addons' scrollbar
+                plugin) gets the cells theme's colours through the variables below. */}
             <div
               ref={scrollerRef}
               onScroll={onScroll}
               data-cells-scroller=""
-              className={SCROLLBAR_CLASS}
               style={{
                 position: 'absolute',
                 left: viewport ? viewport.panes.find((p) => p.name === 'main')!.x : 0,
@@ -1766,6 +1845,28 @@ export const Spreadsheet = forwardRef<CellsHandle, SpreadsheetProps>(
           <div style={visuallyHidden} aria-live="polite" data-cells-live="">
             {announcement}
           </div>
+          {roomNotice !== null && model.readOnly && (
+            // Why the grid refuses to be typed in: said in the grid, whatever chrome the host shows.
+            <div
+              role={roomNotice.tone === 'error' ? 'alert' : 'status'}
+              data-cells-room-notice={roomNotice.tone}
+              style={{
+                position: 'absolute',
+                insetInlineEnd: gutter.right + 8,
+                bottom: gutter.bottom + 8,
+                maxWidth: '60%',
+                padding: '2px 8px',
+                borderRadius: 6,
+                font: `12px ${theme?.fontFamily ?? 'system-ui, sans-serif'}`,
+                color: theme?.headerText,
+                background: theme?.headerBackground,
+                border: `1px solid ${theme?.gridline ?? 'currentColor'}`,
+                pointerEvents: 'none',
+              }}
+            >
+              {roomNotice.text}
+            </div>
+          )}
         </div>
       </CellsProvider>
     );
