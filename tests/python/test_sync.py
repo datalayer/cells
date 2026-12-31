@@ -45,8 +45,9 @@ def fixture_store(peer: int) -> LoroStore:
 class Served:
     """``create_app`` on a thread: started, stopped (its rooms saved), started again."""
 
-    def __init__(self, directory: Path, user: str | None = "Ada Lovelace"):
+    def __init__(self, directory: Path, user: str | None = "Ada Lovelace", state: Path | None = None):
         self.directory = directory
+        self.state = state
         self.user = user
         self.start()
 
@@ -55,7 +56,7 @@ class Served:
 
         from datalayer_cells.host import create_app
 
-        self.app = create_app(with_ui=False, cells_dir=self.directory, user=self.user)
+        self.app = create_app(with_ui=False, cells_dir=self.directory, state_dir=self.state, user=self.user)
         self.server = uvicorn.Server(uvicorn.Config(self.app, host="127.0.0.1", port=0, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
@@ -175,6 +176,28 @@ def test_two_peers_edit_one_workbook_and_the_room_is_kept_between_two_lives(serv
     c = served.join(room)
     assert LiveWorkbook(c.store)["C3"] == 42 and LiveWorkbook(c.store)["C4"] == "back"
     c.close()
+
+
+def test_a_state_directory_leaves_the_folder_with_its_workbook_files_only(tmp_path: Path, monkeypatch):
+    from datalayer_cells.storage import WorkbookStore
+
+    folder, state = tmp_path / "cells", tmp_path / "state"
+    host = Served(folder, state=state)
+    try:
+        host.make("q3", "budgets")
+        room = room_id("budgets/q3")
+        a = host.join(room, store=fixture_store(51))
+        LiveWorkbook(a.store)["C3"] = 42
+        a.close()
+    finally:
+        host.stop()
+    # The folder holds the workbook, and nothing its rooms keep.
+    assert sorted(each.relative_to(folder).as_posix() for each in folder.rglob("*")) == ["budgets", "budgets/q3.cells"]
+    assert snapshot(state, room).is_file()
+    # The environment names it to every command.
+    assert WorkbookStore(folder).state_directory == folder
+    monkeypatch.setenv("DATALAYER_CELLS_STATE_DIR", str(state))
+    assert WorkbookStore(folder).state_directory == state
 
 
 def test_a_wrong_token_and_no_token_are_refused(served: Served):

@@ -9,6 +9,15 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## 1.0.22
+
+- A state directory: `cells server --state-dir <dir>`, or
+  `DATALAYER_CELLS_STATE_DIR`, names where the rooms of open workbooks are
+  kept (`.sync/`). They stay in the folder of workbooks when none is named,
+  as before. With one, a folder of workbooks holds its `.cells` files only.
+  `WorkbookStore(directory, opened, state_directory)` and
+  `create_app(state_dir=...)` take it too.
+
 ## 1.0.21
 
 - `SpreadsheetEditor`: the people of the spreadsheet's room are at the end of

@@ -32,6 +32,8 @@ from .format import validate_workbook
 
 #: Where workbooks are kept when nothing says otherwise.
 DEFAULT_CELLS_DIR = Path("~/.datalayer/cells")
+#: The environment variable that names the store's state directory.
+STATE_DIR_VARIABLE = "DATALAYER_CELLS_STATE_DIR"
 
 #: A workbook file's extension, in the store and anywhere else: the only one read or written.
 SUFFIX = ".cells"
@@ -118,11 +120,26 @@ def migrate_store(directory: Path | str | None = None, dry_run: bool = False) ->
 
 
 class WorkbookStore:
-    """The directory of workbooks, and the files opened beside it."""
+    """The directory of workbooks, and the files opened beside it.
 
-    def __init__(self, directory: Path | str | None = None, opened: Mapping[str, Path] | None = None) -> None:
+    What is kept beside the workbooks (the rooms of open workbooks, under
+    ``.sync``) is in the store's state directory: ``state_directory``, else
+    ``$DATALAYER_CELLS_STATE_DIR``, else the directory of workbooks itself. A
+    state directory elsewhere leaves a folder of workbooks with its workbook
+    files only.
+    """
+
+    def __init__(
+        self,
+        directory: Path | str | None = None,
+        opened: Mapping[str, Path] | None = None,
+        state_directory: Path | str | None = None,
+    ) -> None:
         chosen = directory or os.environ.get("DATALAYER_CELLS_DIR")
         self.directory = Path(chosen).expanduser() if chosen else DEFAULT_CELLS_DIR.expanduser()
+        state = state_directory or os.environ.get(STATE_DIR_VARIABLE)
+        #: Where the rooms are kept.
+        self.state_directory = Path(state).expanduser() if state else self.directory
         self.opened: dict[str, Path] = {}
         #: Told ``(id, path, created)`` after a workbook is written: its room (``datalayer_cells.sync``) listens.
         self.on_written: list[Callable[[str, Path, bool], None]] = []
