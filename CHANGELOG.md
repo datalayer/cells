@@ -22,6 +22,7 @@ one version (see `RELEASE.md`).
   engine and no framework: it holds no token, fetches nothing, computes
   nothing and writes every value as text. Charts and code cells are not drawn
   there. Needs loro-sync 2.5.1 or later.
+- `spreadsheet_set_cells` and `spreadsheet_rename_sheet` are writes, not destructive: only `spreadsheet_delete_rows` and `spreadsheet_delete_columns` remove something, and a host classes a tool by its hints.
 
 ## 1.0.19
 

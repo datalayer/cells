@@ -310,13 +310,13 @@ class SpreadsheetsExtension(KindExtension):
             self.spec("list_sheets", list_sheets, "List Sheets", read_only=True),
             self.spec("read_range", read_range, "Read Cells", read_only=True),
             self.show_spec(show, "Show Spreadsheet"),
-            self.spec("set_cells", set_cells, "Set Cells", destructive=True, idempotent=True),
+            self.spec("set_cells", set_cells, "Set Cells", idempotent=True),
             self.spec("insert_rows", insert_rows, "Insert Rows"),
             self.spec("delete_rows", delete_rows, "Delete Rows", destructive=True),
             self.spec("insert_columns", insert_columns, "Insert Columns"),
             self.spec("delete_columns", delete_columns, "Delete Columns", destructive=True),
             self.spec("add_sheet", add_sheet, "Add Sheet"),
-            self.spec("rename_sheet", rename_sheet, "Rename Sheet", destructive=True, idempotent=True),
+            self.spec("rename_sheet", rename_sheet, "Rename Sheet", idempotent=True),
             *self.shared(),
         ]
 
