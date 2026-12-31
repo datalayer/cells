@@ -9,6 +9,16 @@
 Both packages, `@datalayer/cells` on npm and `datalayer-cells` on PyPI, carry
 one version (see `RELEASE.md`).
 
+## Next
+
+- The `spreadsheets` MCP toolset ships with this package
+  (`datalayer_cells.toolset`, entry point `datalayer-cells` in
+  `reactor.mcp.extensions`; it was loro-sync's): the `spreadsheet_` tools join
+  a workbook's room as a peer, and an edit is one small change in the room.
+  The Datalayer MCP server serves them for a spreadsheet of a space. Needs
+  loro-sync 2.5.0 or later. `cells server` does not serve the toolset yet:
+  its rooms do not write the `.cells` file, the page does.
+
 ## 1.0.18
 
 ### Changed

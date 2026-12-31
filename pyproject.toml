@@ -25,12 +25,14 @@ dependencies = [
     "datalayer_reactor[sandbox]>=1.5.5",
     "reactor_mcp_server>=1.5.10",
     "typer>=0.12",
-    "loro-sync>=2.2.2",
+    # Its `mcp` extra: the frame the `spreadsheets` toolset is written in
+    # (datalayer_cells.toolset); `formulas`: the results it reads.
+    "loro-sync[mcp,formulas]>=2.5.0",
 ]
 
 [project.optional-dependencies]
 # Pillow: the collage tests compose real images (the browser is mocked, so no playwright).
-test = ["pytest>=8", "httpx>=0.27", "pillow>=10"]
+test = ["pytest>=8", "pytest-asyncio>=0.21.0", "httpx>=0.27", "pillow>=10"]
 # `datalayer cells pdf` and `collage`: the print view captured by headless Chromium
 # (then `playwright install chromium`); the collage is composed with Pillow.
 pdf = ["playwright>=1.40", "pillow>=10"]
@@ -46,6 +48,12 @@ cells = "datalayer_cells.cli:main"
 [project.entry-points."datalayer.cli"]
 cells = "datalayer_cells.cli:plugin"
 
+# The `spreadsheets` toolset, for any reactor_mcp_server host (this package's
+# own server, the Datalayer MCP server): an agent edits a workbook in its
+# room, with the people who have it open (datalayer_cells.toolset).
+[project.entry-points."reactor.mcp.extensions"]
+datalayer-cells = "datalayer_cells.toolset:extension"
+
 # The version lives in datalayer_cells/__version__.py; dev/bump_version.py
 # moves it and package.json together (`make bump-patch`).
 [tool.hatch.version]
@@ -58,4 +66,5 @@ packages = ["datalayer_cells"]
 include = ["datalayer_cells", "src/embed/starterWorkbook.json", "tests/python", "tests/format", "LICENSE", "README.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
+asyncio_mode = "auto"
 testpaths = ["tests/python"]
