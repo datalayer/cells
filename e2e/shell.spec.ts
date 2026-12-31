@@ -66,6 +66,10 @@ test('a Reactor shell lists, opens and creates workbooks, and a shell plugin add
     'aria-current',
     'true',
   );
+  // The pointer is still where Rename was pressed, over the row's Rename button now: its
+  // tooltip fades in, and axe reads a half-drawn tooltip as a colour contrast violation.
+  await fresh.hover();
+  await expect(page.locator(':popover-open')).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
   await list.getByRole('button', { name: 'Delete Scratch' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(1);

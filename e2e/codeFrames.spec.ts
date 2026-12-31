@@ -144,9 +144,14 @@ test('a plot and a table render beside their cells from stored outputs, scroll u
   // Scrolled down: both frames move up with their cells, by the same amount, and not sideways.
   const scroller = page.locator('[data-cells-scroller]').first();
   await scroller.evaluate((el) => el.scrollTo({ top: 30 }));
-  await expect.poll(async () => p0.y - (await plot.boundingBox())!.y).toBeGreaterThan(10);
-  const moved = p0.y - (await plot.boundingBox())!.y;
-  expect(Math.abs(t0.y - (await table.boundingBox())!.y - moved)).toBeLessThanOrEqual(1);
+  // Polled until both have settled: read once while the scroll is still being drawn, one
+  // frame is a few pixels ahead of the other.
+  await expect
+    .poll(async () => {
+      const moved = p0.y - (await plot.boundingBox())!.y;
+      return moved > 10 && Math.abs(t0.y - (await table.boundingBox())!.y - moved) <= 1;
+    })
+    .toBe(true);
   expect(Math.abs((await plot.boundingBox())!.x - p0.x)).toBeLessThanOrEqual(1);
 
   // Scrolled further, C4's frame passes under the frozen row: its pane clips it there.
