@@ -14,7 +14,10 @@ clean: ## remove build outputs
 build-lib: ## build the TypeScript package into lib/
 	npm run build:lib
 
-build: build-lib build-app ## build the package and the interface (as docs and decks do)
+build-view: ## build what draws a spreadsheet in a conversation (`spreadsheet_show`), which the server needs to start its tools
+	npm run build:view
+
+build: build-lib build-app build-view ## build the package and the interface (as docs and decks do)
 
 typecheck: ## type-check everything, tests included, against the reactor source
 	npm run typecheck
@@ -46,7 +49,7 @@ examples: ## start the examples on http://127.0.0.1:3077 (installs nothing; Ctrl
 jupyter-server: ## a local Jupyter server for the Code cells example's "Jupyter (local)" kernel (needs `pip install -e "."` here)
 	jupyter server --config=dev/jupyter_server_config.py
 
-.PHONY: build-lib build build-app dev-app
+.PHONY: build-lib build build-app dev-app build-view
 build-app: ## build the interface of `datalayer cells server` (and pdf, collage) into app/dist
 	npm run build:app
 
